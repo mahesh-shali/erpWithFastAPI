@@ -32,6 +32,18 @@ test('chatbot answers a natural-language question from the database', async ({ p
   await expect(reply.getByText('SQL')).toBeVisible();
 });
 
+test('AI assistant answers with the local model', async ({ page }) => {
+  test.skip(!process.env.E2E_WITH_LOCAL_LLM, 'set E2E_WITH_LOCAL_LLM=1 with LOCAL_LLM_BASE_URL set and Ollama running');
+  test.setTimeout(330_000);
+  await login(page);
+  await page.getByRole('link', { name: 'AI Assistant' }).click();
+  await page.getByLabel('AI model').selectOption('local');
+  await page.getByLabel('question').fill('How many customers do I have?');
+  await page.getByRole('button', { name: 'Ask' }).click();
+  const reply = page.getByTestId('msg-assistant').last();
+  await expect(reply).toContainText('(Local model)', { timeout: 300_000 });
+});
+
 test('SuperAdmin sees the Master menu and can open user rights', async ({ page }) => {
   await login(page);
   const nav = page.getByRole('navigation', { name: 'Main menu' });

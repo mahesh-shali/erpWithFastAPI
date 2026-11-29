@@ -3,6 +3,7 @@ starlette==1.10.0          # pinned: older starlette versions have known advisor
 uvicorn[standard]==0.32.1
 gunicorn==23.0.0
 groq==1.7.0
+openai==1.109.1           # local LLM via any OpenAI-compatible server (Ollama, LM Studio, llama.cpp)
 asyncpg==0.30.0
 sqlglot==25.34.1
 PyJWT==2.15.1

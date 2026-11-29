@@ -153,3 +153,38 @@ services:
         value: erp-clients
       - key: CORS_ORIGINS
         value: https://erpwithfastapi.onrender.com
+      # The chat's "Local model" = your fine-tuned erp-sql on erpwithfastapi-llm (below). Uncomment together
+      # with that service. Groq stays the default; users pick "Local model" in the AI Assistant.
+      # - key: LOCAL_LLM_BASE_URL
+      #   value: https://erpwithfastapi-llm.onrender.com/v1
+      # - key: LOCAL_LLM_MODEL
+      #   value: erp-sql
+      # - key: LOCAL_LLM_API_KEY
+      #   fromService:
+      #     type: web
+      #     name: erpwithfastapi-llm
+      #     envVarKey: OLLAMA_API_KEY
+      # - key: LOCAL_LLM_MAX_CONCURRENCY   # the model server runs one generation at a time
+      #   value: "1"
+
+  # Model server for your fine-tuned model (ml/README.md > Deploy to Render). Commented out because it costs
+  # money: a 1.5B model needs ~1.4 GB of RAM, more than the free/Starter 512 MB, so it needs plan `standard`
+  # (2 GB). CPU only: ~25 s for a first question, a few seconds per step after that.
+  # - type: web
+  #   name: erpwithfastapi-llm
+  #   runtime: docker
+  #   dockerfilePath: ./ml/deploy/Dockerfile
+  #   dockerContext: ./ml/deploy
+  #   plan: standard
+  #   region: singapore
+  #   healthCheckPath: /health        # answers only once the model is loaded
+  #   autoDeployTrigger: "off"        # redeploys when you change MODEL_URL (a new published model)
+  #   envVars:
+  #     - key: OLLAMA_API_KEY         # the AI service reads it via fromService above
+  #       generateValue: true
+  #     - key: MODEL_URL
+  #       sync: false                 # printed by `python -m erp_ml.publish`: https://huggingface.co/<user>/<repo>/resolve/<commit>
+  #     - key: HF_TOKEN
+  #       sync: false                 # Hugging Face READ token for that private repo
+  #     - key: MODEL_NAME
+  #       value: erp-sql

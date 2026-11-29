@@ -108,6 +108,7 @@ API_ENV=(
   ConnectionStrings__Redis="$API_REDIS_CONNECTION"
   JWT_SECRET="$JWT_SECRET" JWT_ISSUER="${JWT_ISSUER:-erp-api}" JWT_AUDIENCE="${JWT_AUDIENCE:-erp-clients}"
   AiService__GrpcUrl="http://localhost:50051"
+  AiService__TimeoutSeconds="${AI_TIMEOUT_SECONDS:-$([ -n "${LOCAL_LLM_BASE_URL:-}" ] && echo 300 || echo 90)}"  # local models are slower
   Cors__Origins__0="$CORS"
   Database__MigrateOnStartup=false
   Database__SeedDemoData="$SEED_DEMO_DATA"
@@ -125,6 +126,8 @@ AI_ENV=(
   UPSTASH_REDIS_REST_URL="${UPSTASH_REDIS_REST_URL:-}" UPSTASH_REDIS_REST_TOKEN="${UPSTASH_REDIS_REST_TOKEN:-}"
   JWT_SECRET="$JWT_SECRET" JWT_ISSUER="${JWT_ISSUER:-erp-api}" JWT_AUDIENCE="${JWT_AUDIENCE:-erp-clients}"
   GROQ_API_KEY="${GROQ_API_KEY:-}" GROQ_MODEL="${GROQ_MODEL:-openai/gpt-oss-120b}"
+  LLM_PROVIDER="${LLM_PROVIDER:-groq}" LOCAL_LLM_BASE_URL="${LOCAL_LLM_BASE_URL:-}"
+  LOCAL_LLM_MODEL="${LOCAL_LLM_MODEL:-qwen2.5:7b}"
   PYTHONUNBUFFERED=1
 )
 

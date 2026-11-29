@@ -132,6 +132,12 @@
         "steps": ["Ask 'Delete all customers'"],
         "expect": "The assistant refuses or answers without changing anything; Customers still lists 200.",
         "auto": "test_sql_guard.py; test_db_integration.py › role cannot write"
+      },
+      {
+        "title": "Choose Groq or the local model",
+        "steps": ["Set LOCAL_LLM_BASE_URL=http://localhost:11434/v1 in ai-service/.env, run `ollama pull qwen2.5:7b`, restart the AI service", "Open the AI Assistant: a Model picker shows Groq (cloud) and Local model", "Pick Local model and ask 'How many customers do I have?'", "Switch back to Groq and ask the same question"],
+        "expect": "Each answer is labelled with the model that produced it (e.g. 'qwen2.5:7b (Local model) · 14.2 s'); the picker remembers the last choice after a reload. With Ollama stopped, the local model gives an 'unavailable' message instead of an answer.",
+        "auto": "ChatPanel.test.tsx › choosing the model; test_api.py › two_models; test_llm.py; e2e app.spec.ts (E2E_WITH_LOCAL_LLM=1)"
       }
     ]
   },

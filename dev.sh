@@ -10,6 +10,7 @@ ROOT=$(pwd)
 # keys). Environment variables beat .env files, so drop them: each service uses its own local settings
 # (backend launchSettings.json, ai-service/.env).
 unset REDIS_URL DATABASE_URL POSTGRES_HOST GROQ_API_KEY GROQ_MODEL JWT_SECRET APP_ENV CORS_ORIGINS \
+      LLM_PROVIDER LOCAL_LLM_BASE_URL LOCAL_LLM_MODEL \
       UPSTASH_REDIS_REST_URL UPSTASH_REDIS_REST_TOKEN AI_DB_USER AI_DB_PASSWORD
 
 log() { printf '\033[1;36m[dev]\033[0m %s\n' "$*"; }

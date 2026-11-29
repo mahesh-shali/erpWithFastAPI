@@ -15,25 +15,53 @@ class HistoryTurn(_message.Message):
     def __init__(self, role: _Optional[str] = ..., content: _Optional[str] = ...) -> None: ...
 
 class ChatRequest(_message.Message):
-    __slots__ = ("question", "history")
+    __slots__ = ("question", "history", "provider")
     QUESTION_FIELD_NUMBER: _ClassVar[int]
     HISTORY_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
     question: str
     history: _containers.RepeatedCompositeFieldContainer[HistoryTurn]
-    def __init__(self, question: _Optional[str] = ..., history: _Optional[_Iterable[_Union[HistoryTurn, _Mapping]]] = ...) -> None: ...
+    provider: str
+    def __init__(self, question: _Optional[str] = ..., history: _Optional[_Iterable[_Union[HistoryTurn, _Mapping]]] = ..., provider: _Optional[str] = ...) -> None: ...
 
 class ChatReply(_message.Message):
-    __slots__ = ("answer", "sql", "columns", "rows_json", "cached", "latency_ms")
+    __slots__ = ("answer", "sql", "columns", "rows_json", "cached", "latency_ms", "provider", "model")
     ANSWER_FIELD_NUMBER: _ClassVar[int]
     SQL_FIELD_NUMBER: _ClassVar[int]
     COLUMNS_FIELD_NUMBER: _ClassVar[int]
     ROWS_JSON_FIELD_NUMBER: _ClassVar[int]
     CACHED_FIELD_NUMBER: _ClassVar[int]
     LATENCY_MS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
     answer: str
     sql: _containers.RepeatedScalarFieldContainer[str]
     columns: _containers.RepeatedScalarFieldContainer[str]
     rows_json: str
     cached: bool
     latency_ms: int
-    def __init__(self, answer: _Optional[str] = ..., sql: _Optional[_Iterable[str]] = ..., columns: _Optional[_Iterable[str]] = ..., rows_json: _Optional[str] = ..., cached: bool = ..., latency_ms: _Optional[int] = ...) -> None: ...
+    provider: str
+    model: str
+    def __init__(self, answer: _Optional[str] = ..., sql: _Optional[_Iterable[str]] = ..., columns: _Optional[_Iterable[str]] = ..., rows_json: _Optional[str] = ..., cached: bool = ..., latency_ms: _Optional[int] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ...) -> None: ...
+
+class ListProvidersRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class LlmProvider(_message.Message):
+    __slots__ = ("name", "label", "model")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    label: str
+    model: str
+    def __init__(self, name: _Optional[str] = ..., label: _Optional[str] = ..., model: _Optional[str] = ...) -> None: ...
+
+class ListProvidersReply(_message.Message):
+    __slots__ = ("default_provider", "providers")
+    DEFAULT_PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    PROVIDERS_FIELD_NUMBER: _ClassVar[int]
+    default_provider: str
+    providers: _containers.RepeatedCompositeFieldContainer[LlmProvider]
+    def __init__(self, default_provider: _Optional[str] = ..., providers: _Optional[_Iterable[_Union[LlmProvider, _Mapping]]] = ...) -> None: ...

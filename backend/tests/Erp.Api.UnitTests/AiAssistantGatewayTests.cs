@@ -16,6 +16,16 @@ public class AiAssistantGatewayTests
         public ChatRequest? Request;
         public Metadata? Headers;
         public DateTime? Deadline;
+        public Func<ListProvidersReply> Providers = () => new ListProvidersReply();
+
+        public override AsyncUnaryCall<ListProvidersReply> ListProvidersAsync(ListProvidersRequest request,
+            Metadata? headers = null, DateTime? deadline = null, CancellationToken cancellationToken = default)
+        {
+            Headers = headers; Deadline = deadline;
+            var reply = Task.Run(() => Providers(), cancellationToken);
+            return new AsyncUnaryCall<ListProvidersReply>(reply, Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess, () => new Metadata(), () => { });
+        }
 
         public override AsyncUnaryCall<ChatReply> ChatAsync(
             ChatRequest request, Metadata? headers = null, DateTime? deadline = null, CancellationToken cancellationToken = default)
@@ -38,13 +48,15 @@ public class AiAssistantGatewayTests
         {
             Answer = "You have 42 customers.", Sql = { "SELECT 1" }, Columns = { "n", "day" },
             RowsJson = """[[42, "2026-01-02"], [12.5, null]]""", Cached = true, LatencyMs = 17,
+            Provider = "local", Model = "qwen2.5:7b",
         });
 
         var a = await Gateway(client).ChatAsync("tok-123", "How many?",
-            [new AiChatTurn("user", "hi"), new AiChatTurn("assistant", "hello")], CancellationToken.None);
+            [new AiChatTurn("user", "hi"), new AiChatTurn("assistant", "hello")], "local", CancellationToken.None);
 
         client.Headers!.GetValue("authorization").Should().Be("Bearer tok-123");
         client.Request!.Question.Should().Be("How many?");
+        client.Request.Provider.Should().Be("local");
         client.Request.History.Select(t => (t.Role, t.Content)).Should().Equal(("user", "hi"), ("assistant", "hello"));
         client.Deadline.Should().BeCloseTo(DateTime.UtcNow.AddSeconds(90), TimeSpan.FromSeconds(5));
 
@@ -54,13 +66,53 @@ public class AiAssistantGatewayTests
         a.Rows.GetRawText().Should().Be("""[[42, "2026-01-02"], [12.5, null]]""");
         a.Cached.Should().BeTrue();
         a.LatencyMs.Should().Be(17);
+        (a.Provider, a.Model).Should().Be(("local", "qwen2.5:7b"));
+    }
+
+    [Fact]
+    public async Task No_provider_choice_is_sent_as_empty_for_the_ai_service_default()
+    {
+        var client = new FakeClient(_ => new ChatReply { Answer = "ok" });
+        await Gateway(client).ChatAsync("t", "q", [], null, CancellationToken.None);
+        client.Request!.Provider.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Lists_providers_with_the_callers_token()
+    {
+        var client = new FakeClient(_ => new ChatReply())
+        {
+            Providers = () => new ListProvidersReply
+            {
+                DefaultProvider = "groq",
+                Providers =
+                {
+                    new LlmProvider { Name = "groq", Label = "Groq (cloud)", Model = "openai/gpt-oss-120b" },
+                    new LlmProvider { Name = "local", Label = "Local model", Model = "qwen2.5:7b" },
+                },
+            },
+        };
+
+        var p = await Gateway(client).ListProvidersAsync("tok-9", CancellationToken.None);
+
+        client.Headers!.GetValue("authorization").Should().Be("Bearer tok-9");
+        p.Default.Should().Be("groq");
+        p.Providers.Select(x => (x.Name, x.Model)).Should().Equal(("groq", "openai/gpt-oss-120b"), ("local", "qwen2.5:7b"));
+    }
+
+    [Fact]
+    public async Task No_configured_provider_lists_as_null_default()
+    {
+        var p = await Gateway(new FakeClient(_ => new ChatReply())).ListProvidersAsync("t", CancellationToken.None);
+        p.Default.Should().BeNull();
+        p.Providers.Should().BeEmpty();
     }
 
     [Fact]
     public async Task Empty_rows_json_becomes_an_empty_array()
     {
         var a = await Gateway(new FakeClient(_ => new ChatReply { Answer = "ok" }))
-            .ChatAsync("t", "q", [], CancellationToken.None);
+            .ChatAsync("t", "q", [], null, CancellationToken.None);
         a.Rows.GetArrayLength().Should().Be(0);
     }
 
@@ -80,7 +132,7 @@ public class AiAssistantGatewayTests
     {
         var gateway = Gateway(new FakeClient(_ => throw new RpcException(new Status(code, detail))));
 
-        var act = () => gateway.ChatAsync("t", "q", [], CancellationToken.None);
+        var act = () => gateway.ChatAsync("t", "q", [], null, CancellationToken.None);
 
         var e = (await act.Should().ThrowAsync<AiServiceException>()).Which;
         e.Status.Should().Be(status);
@@ -94,7 +146,7 @@ public class AiAssistantGatewayTests
         cts.Cancel();
         var gateway = Gateway(new FakeClient(_ => throw new RpcException(new Status(StatusCode.Cancelled, "cancelled"))));
 
-        var act = () => gateway.ChatAsync("t", "q", [], cts.Token);
+        var act = () => gateway.ChatAsync("t", "q", [], null, cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }

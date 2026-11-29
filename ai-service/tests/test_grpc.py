@@ -17,6 +17,7 @@ import pytest
 from app.agent import NL2SQLAgent
 from app.cache import AccessGuard, AnswerCache, RateLimiter
 from app.db import QueryResult
+from app.llm import LlmProviders
 from app.grpc_gen import ai_assistant_pb2 as pb
 from app.grpc_gen import ai_assistant_pb2_grpc as pb_grpc
 from app.grpc_server import start_grpc_server
@@ -34,7 +35,7 @@ async def grpc_factory():
             response(text_block("You have 42 customers.")),
         ])
         redis = fakeredis.aioredis.FakeRedis()
-        state = SimpleNamespace(agent=NL2SQLAgent(llm, ex, model="m"), executor=ex,
+        state = SimpleNamespace(llm=LlmProviders.single(NL2SQLAgent(llm, ex, model="m")), executor=ex,
                                 cache=AnswerCache(redis, 60), limiter=RateLimiter(redis, rate_limit),
                                 access=AccessGuard(redis, ex, 30))
         server = await start_grpc_server(state, 0, host="127.0.0.1")
@@ -171,3 +172,25 @@ def test_stubs_match_proto():
     for name, text in fresh.items():
         committed = (root / "app" / "grpc_gen" / name).read_text(encoding="utf-8")
         assert committed == text, f"app/grpc_gen/{name} is stale: run python scripts/gen_proto.py"
+
+
+async def test_provider_choice_is_passed_and_reported(grpc_factory):
+    stub, llm, _ = await grpc_factory(script=[response(text_block("hi"))])
+    reply = await stub.Chat(pb.ChatRequest(question="q", provider="groq"), metadata=meta(), timeout=10)
+    assert (reply.answer, reply.provider, reply.model) == ("hi", "groq", "m")
+
+
+async def test_unknown_provider_is_invalid_argument(grpc_factory):
+    stub, llm, _ = await grpc_factory()
+    assert await code_of(stub.Chat(pb.ChatRequest(question="q", provider="local"), metadata=meta(),
+                                   timeout=10)) == grpc.StatusCode.INVALID_ARGUMENT
+    assert llm.calls == []
+
+
+async def test_list_providers(grpc_factory):
+    stub, *_ = await grpc_factory()
+    reply = await stub.ListProviders(pb.ListProvidersRequest(), metadata=meta(), timeout=10)
+    assert reply.default_provider == "groq"
+    assert [(p.name, p.label, p.model) for p in reply.providers] == [("groq", "Groq (cloud)", "m")]
+    assert await code_of(stub.ListProviders(pb.ListProvidersRequest(), metadata=(), timeout=10)) \
+        == grpc.StatusCode.UNAUTHENTICATED

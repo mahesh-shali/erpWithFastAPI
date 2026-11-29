@@ -36,6 +36,8 @@ def test_production_with_safe_settings_starts():
 @pytest.mark.parametrize(("override", "message"), [
     ({"jwt_secret": "change-me-please-0123456789-0123456789"}, "JWT_SECRET is the placeholder"),
     ({"groq_api_key": ""}, "GROQ_API_KEY is empty"),
+    ({"llm_provider": "local"}, "LOCAL_LLM_BASE_URL is empty"),
+    ({"llm_provider": "openai"}, "LLM_PROVIDER must be groq or local"),
     ({"database_url": "postgresql://erp_ai_ro:ai_readonly_dev@db:5432/erp"}, "DATABASE_URL uses the dev AI password"),
 ])
 def test_production_refuses_dev_defaults(override, message):
@@ -48,6 +50,11 @@ def test_production_lists_every_problem_at_once():
     with pytest.raises(RuntimeError) as e:
         s.check_production()
     assert "JWT_SECRET" in str(e.value) and "GROQ_API_KEY" in str(e.value)
+
+
+def test_production_with_only_a_local_model_starts():
+    Settings(_env_file=None, **{**SAFE, "groq_api_key": "", "llm_provider": "LOCAL",
+                                "local_llm_base_url": "http://ollama:11434/v1"}).check_production()
 
 
 def test_development_skips_the_checks():

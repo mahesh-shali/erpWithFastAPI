@@ -8,8 +8,10 @@ from dataclasses import dataclass
 from typing import Any
 
 import groq
+import openai
 
 from .auth import Principal
+from .llm import ProviderNotAvailable
 from .sql_guard import tables_for_pages
 
 log = logging.getLogger("ai-service")
@@ -28,20 +30,27 @@ class ChatError(Exception):
 
 @dataclass(frozen=True)
 class ChatOutcome:
-    payload: dict[str, Any]          # answer, sql, columns, rows, latency_ms
+    payload: dict[str, Any]          # answer, sql, columns, rows, latency_ms, provider, model
     cached: bool
     audit: tuple | None = None       # args for executor.audit(), to run after the reply is sent
 
 
-async def answer(state: Any, user: Principal, question: str, history: list[dict]) -> ChatOutcome:
-    """`state` = app.state (agent, cache, limiter, access, optional executor)."""
+async def answer(state: Any, user: Principal, question: str, history: list[dict],
+                 provider: str | None = None) -> ChatOutcome:
+    """`state` = app.state (llm, cache, limiter, access, optional executor).
+    `provider` = the LLM the user picked (llm.GROQ / llm.LOCAL); None = the server default."""
     access = await state.access.get(user.session_id, user.user_id)
     if not access.session_active:
         raise ChatError(401, "Session is no longer active")
     if AI_PAGE not in access.readable_pages:
         raise ChatError(403, "You don't have access to the AI assistant.")
+    try:
+        llm = state.llm.pick(provider)
+    except ProviderNotAvailable as e:
+        raise ChatError(400, str(e)) from e
     allowed_tables = tables_for_pages(access.readable_pages)
-    scope = ",".join(sorted(allowed_tables))
+    # Different models give different answers: never serve one model's answer for another
+    scope = f"{llm.name}:{llm.model}|" + ",".join(sorted(allowed_tables))
 
     allowed, _remaining = await state.limiter.hit(user.user_id)
     if not allowed:
@@ -53,15 +62,18 @@ async def answer(state: Any, user: Principal, question: str, history: list[dict]
         return ChatOutcome(hit, cached=True)
 
     try:
-        result = await state.agent.ask(question, user.org_id, history, allowed_tables)
-    except groq.RateLimitError as e:
+        result = await llm.agent.ask(question, user.org_id, history, allowed_tables)
+    except (groq.RateLimitError, openai.RateLimitError) as e:
         raise ChatError(503, "AI is busy, please retry shortly.") from e
-    except groq.APIError as e:
-        log.exception("Groq API error")
+    except (groq.APIConnectionError, openai.APIConnectionError) as e:  # includes timeouts
+        log.warning("LLM provider %s (%s) unreachable or timed out: %s", llm.name, llm.model, e)
+        raise ChatError(503, f"{llm.label} is not reachable right now.") from e
+    except (groq.APIError, openai.APIError) as e:
+        log.exception("LLM provider %s (%s) error", llm.name, llm.model)
         raise ChatError(502, "AI provider error.") from e
 
     payload = {"answer": result.answer, "sql": result.sql, "columns": result.columns,
-               "rows": result.rows, "latency_ms": result.latency_ms}
+               "rows": result.rows, "latency_ms": result.latency_ms, "provider": llm.name, "model": llm.model}
     if cacheable:
         await state.cache.set(user.org_id, question, payload, scope)
 

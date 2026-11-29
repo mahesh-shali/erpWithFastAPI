@@ -322,14 +322,17 @@ ever committed. The migrator then sets up `AI_DB_USER`:
 | `DB_POOL_MIN` / `DB_POOL_MAX` | ai-service | asyncpg pool size per pod |
 | `AI_DB_USER` / `AI_DB_PASSWORD` | ai-service, migrator | This environment's read-only AI login. The migrator creates it and sets its password. |
 | `JWT_SECRET` / `JWT_ISSUER` / `JWT_AUDIENCE` | api, ai-service | Shared HS256 JWT settings (secret ≥ 32 bytes) |
-| `GROQ_API_KEY` / `GROQ_MODEL` | ai-service | Groq API key and model (default `openai/gpt-oss-120b`; must support tool calling) |
+| `GROQ_API_KEY` / `GROQ_MODEL` | ai-service | Groq API key and model (default `openai/gpt-oss-120b`; must support tool calling). Empty key = Groq not offered |
+| `LOCAL_LLM_BASE_URL` / `LOCAL_LLM_MODEL` | ai-service | Optional model on your own machine via an OpenAI-compatible server, e.g. Ollama `http://localhost:11434/v1` + `qwen2.5:7b`. Empty URL = not offered. See [Local LLM](#local-llm-groq-or-a-model-on-your-machine) |
+| `LOCAL_LLM_API_KEY` / `LOCAL_LLM_MAX_TOKENS` / `LOCAL_LLM_MAX_CONCURRENCY` / `LOCAL_LLM_TIMEOUT_SECONDS` | ai-service | Local server key if it wants one (default `local`), completion cap (2048), parallel generations (2), per-call timeout (300 s) |
+| `LLM_PROVIDER` | ai-service | Default model when the user doesn't pick one: `groq` (default) or `local`. Production refuses to start if the default isn't configured |
 | `LLM_MAX_TOKENS` / `LLM_MAX_CONCURRENCY` | ai-service | Completion token cap incl. reasoning (default 4096); concurrent LLM calls per pod (default 64) |
 | `REDIS_URL` | ai-service | Rate limits + answer cache |
 | `GRPC_PORT` | ai-service | Internal gRPC port for the API (default `50051`, `0` = off). Private network only, never published |
 | `AiService__Transport` | api | How the API reaches the AI service: `grpc` (default, private network) or `http` (REST `/ai/chat`, e.g. its public HTTPS URL when the private network can't reach it, as on Render's free plan) |
 | `AiService__GrpcUrl` | api | AI service gRPC address (`Transport=grpc`): `http://host:50051`, or `dns:///host:50051` to round-robin across replicas |
 | `AiService__BaseUrl` | api | AI service origin (`Transport=http`), e.g. `https://erpwithfastapi-ai.onrender.com`. Must be `https://` in Production |
-| `AiService__TimeoutSeconds` | api | Deadline for one AI question (default 90) |
+| `AiService__TimeoutSeconds` | api | Deadline for one AI question (default 90; 300 in Development and in `run-local.sh` when a local model is set) |
 | `Database__MigrateOnStartup` / `Database__SeedDemoData` | api | Migrate/seed when the API boots (dev/tests only) |
 | `Jwt__AccessTokenMinutes` | api | Access-token lifetime (default 15) |
 | `Auth__SessionDays` | api | Login session lifetime (default 14) |
@@ -817,6 +820,48 @@ caching can reuse it on models that support it. If the model emits a malformed t
 
 To switch models, set `GROQ_MODEL` to any Groq model with tool-calling support
 (e.g. `llama-3.3-70b-versatile`) and restart the AI service.
+
+### Local LLM: Groq or a model on your machine
+
+The assistant can answer with **Groq** (cloud) or a **local model** running on your own computer, and each
+user picks one per question from the **Model** picker in the chat (remembered per device). Both go through
+the same pipeline: same schema prompt, same `run_sql` tool, same SQL guard, read-only role and RLS. Only the
+model differs, so the comparison shows what the model itself does with your data. Each answer is labelled
+with the model that produced it and how long it took.
+
+```
+ChatPanel ─(provider: "groq" | "local")─▶ API /api/ai/chat ─gRPC/HTTP─▶ chat_flow.answer()
+                                                                          └─ llm.py picks the agent
+                                                         groq.AsyncGroq ◀─┤
+                                   openai.AsyncOpenAI(base_url=LOCAL_…) ◀─┘─▶ Ollama / LM Studio / llama.cpp
+```
+
+Setup with [Ollama](https://ollama.com) (any OpenAI-compatible server works the same way):
+
+1. Install Ollama and pull a model that supports **tool calling**: `ollama pull qwen2.5:7b`
+   (8 GB RAM; `qwen2.5:14b` or `llama3.1:8b` are alternatives; `qwen2.5:3b` for weak machines, but it makes more SQL mistakes).
+2. Give it enough context for the schema prompt. Ollama's default window can be too small and it silently
+   cuts the prompt: start it with `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` (Windows: set it as a user environment variable, then restart Ollama).
+3. Add to `ai-service/.env` (for `dev.sh`) or `.env.development` (for `run-local.sh` / Docker):
+   ```
+   LOCAL_LLM_BASE_URL=http://localhost:11434/v1       # Docker: http://host.docker.internal:11434/v1
+   LOCAL_LLM_MODEL=qwen2.5:7b
+   LLM_PROVIDER=groq                                  # or local, to make it the default
+   ```
+4. Restart the AI service. Its log shows `LLM providers: groq=openai/gpt-oss-120b, local=qwen2.5:7b`,
+   and the chat shows the Model picker. Groq stays optional: without `GROQ_API_KEY` only the local model is offered.
+
+Things to expect from small local models, which the agent handles:
+- Some write the tool call as JSON text instead of a real tool call; for the local provider the agent
+  recognises `{"name": "run_sql", "arguments": {"sql": …}}` text and runs it (through the same guard).
+- Reasoning models (`qwen3`, `deepseek-r1`) put their thinking in `<think>…</think>`; it is removed from the answer.
+- A local model on a CPU can take a minute or more per question. The local client allows 300 s per LLM call
+  and two generations at a time (`LOCAL_LLM_*`); the API's deadline is 300 s in Development.
+- If the server isn't running, the chat returns 503 and the AI service logs `LLM provider local … unreachable`.
+
+Answers are cached per provider and model, so switching models never returns the other model's cached answer.
+`GET /api/ai/providers` (and the AI service's `GET /ai/providers`, gRPC `ListProviders`) lists what is configured.
+Render can't reach a model on your PC, so production keeps using Groq unless you host a model somewhere it can reach.
 
 ### Security: why the AI can't damage or leak data
 

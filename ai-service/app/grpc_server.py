@@ -44,7 +44,7 @@ def _bearer(context: grpc.aio.ServicerContext) -> str | None:
 
 class AiAssistantService(pb_grpc.AiAssistantServicer):
     def __init__(self, state: Any):
-        self._state = state  # app.state: agent, cache, limiter, access, optional executor
+        self._state = state  # app.state: llm, cache, limiter, access, optional executor
         self._audits: set[asyncio.Task] = set()
 
     async def _principal(self, context: grpc.aio.ServicerContext) -> Principal:
@@ -59,7 +59,7 @@ class AiAssistantService(pb_grpc.AiAssistantServicer):
     async def Chat(self, request: pb.ChatRequest, context: grpc.aio.ServicerContext) -> pb.ChatReply:  # noqa: N802
         user = await self._principal(context)
         try:
-            body = ChatRequest(question=request.question,
+            body = ChatRequest(question=request.question, provider=request.provider or None,
                                history=[{"role": t.role, "content": t.content} for t in request.history])
         except ValidationError as e:
             first = e.errors()[0]
@@ -67,7 +67,8 @@ class AiAssistantService(pb_grpc.AiAssistantServicer):
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, f"{where}: {first.get('msg', 'invalid')}")
 
         try:
-            outcome = await answer(self._state, user, body.question, [t.model_dump() for t in body.history])
+            outcome = await answer(self._state, user, body.question, [t.model_dump() for t in body.history],
+                                   body.provider)
         except ChatError as e:
             await context.abort(_STATUS.get(e.status_code, grpc.StatusCode.INTERNAL), e.message)
 
@@ -79,7 +80,15 @@ class AiAssistantService(pb_grpc.AiAssistantServicer):
         p = outcome.payload
         return pb.ChatReply(answer=p["answer"], sql=p["sql"], columns=p["columns"],
                             rows_json=_rows_json.dump_json(p["rows"]).decode(),
-                            cached=outcome.cached, latency_ms=int(p.get("latency_ms", 0)))
+                            cached=outcome.cached, latency_ms=int(p.get("latency_ms", 0)),
+                            provider=p.get("provider", ""), model=p.get("model", ""))
+
+    async def ListProviders(self, request: pb.ListProvidersRequest,  # noqa: N802
+                            context: grpc.aio.ServicerContext) -> pb.ListProvidersReply:
+        await self._principal(context)
+        info = self._state.llm.describe()
+        return pb.ListProvidersReply(default_provider=info["default"] or "",
+                                     providers=[pb.LlmProvider(**p) for p in info["providers"]])
 
     async def _audit(self, args: tuple) -> None:
         try:

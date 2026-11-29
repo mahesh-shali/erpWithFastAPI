@@ -19,6 +19,9 @@ service AiAssistant {
   // UNAUTHENTICATED (bad token / ended session), PERMISSION_DENIED (no AI page right),
   // INVALID_ARGUMENT, RESOURCE_EXHAUSTED (per-user rate limit), UNAVAILABLE (LLM busy), INTERNAL (LLM error).
   rpc Chat(ChatRequest) returns (ChatReply);
+  // The LLM providers this AI service can answer with (Groq, a local model), for the chat's model picker.
+  // Needs only a valid token (UNAUTHENTICATED otherwise).
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersReply);
 }
 
 message HistoryTurn {
@@ -29,6 +32,7 @@ message HistoryTurn {
 message ChatRequest {
   string question = 1;              // 1..1000 chars
   repeated HistoryTurn history = 2; // <= 10 turns
+  string provider = 3;              // "groq" | "local" | "" = the AI service's default (LLM_PROVIDER)
 }
 
 message ChatReply {
@@ -40,4 +44,19 @@ message ChatReply {
   string rows_json = 4;
   bool cached = 5;
   int32 latency_ms = 6;
+  string provider = 7;              // the provider and model that produced the answer
+  string model = 8;
+}
+
+message ListProvidersRequest {}
+
+message LlmProvider {
+  string name = 1;   // value for ChatRequest.provider
+  string label = 2;  // e.g. "Groq (cloud)"
+  string model = 3;
+}
+
+message ListProvidersReply {
+  string default_provider = 1;  // "" when none is configured
+  repeated LlmProvider providers = 2;
 }

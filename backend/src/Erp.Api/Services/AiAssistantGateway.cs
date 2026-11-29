@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Erp.Api.Contracts;
 using Erp.Api.Grpc.Ai;
 using Grpc.Core;
 using Microsoft.Extensions.Options;
@@ -24,8 +25,10 @@ public sealed class AiServiceOptions
 }
 
 public record AiChatTurn(string Role, string Content);
+/// <param name="Provider">The LLM provider that answered ("groq", "local") and its <paramref name="Model"/>.</param>
 public record AiChatAnswer(
-    string Answer, IReadOnlyList<string> Sql, IReadOnlyList<string> Columns, JsonElement Rows, bool Cached, int LatencyMs);
+    string Answer, IReadOnlyList<string> Sql, IReadOnlyList<string> Columns, JsonElement Rows, bool Cached, int LatencyMs,
+    string Provider = "", string Model = "");
 
 /// <summary>The AI service refused or failed; Status is the HTTP status to answer the client with.</summary>
 public sealed class AiServiceException(int status, string message) : Exception(message)
@@ -40,7 +43,12 @@ public sealed class AiServiceException(int status, string message) : Exception(m
 public interface IAiAssistantGateway
 {
     /// <param name="accessToken">The caller's own JWT: the AI service re-checks session, rights and tenant from it.</param>
-    Task<AiChatAnswer> ChatAsync(string accessToken, string question, IReadOnlyList<AiChatTurn> history, CancellationToken ct);
+    /// <param name="provider">The LLM to answer with ("groq", "local"); null = the AI service's default.</param>
+    Task<AiChatAnswer> ChatAsync(
+        string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct);
+
+    /// <summary>The LLM providers the AI service is configured with.</summary>
+    Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct);
 }
 
 public sealed class GrpcAiAssistantGateway(
@@ -48,17 +56,35 @@ public sealed class GrpcAiAssistantGateway(
     : IAiAssistantGateway
 {
     public async Task<AiChatAnswer> ChatAsync(
-        string accessToken, string question, IReadOnlyList<AiChatTurn> history, CancellationToken ct)
+        string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
     {
-        var request = new ChatRequest { Question = question };
+        var request = new ChatRequest { Question = question, Provider = provider ?? "" };
         request.History.AddRange(history.Select(t => new HistoryTurn { Role = t.Role, Content = t.Content }));
         var headers = new Metadata { { "authorization", $"Bearer {accessToken}" } };
         var deadline = DateTime.UtcNow.AddSeconds(options.Value.TimeoutSeconds);
 
-        ChatReply reply;
+        var reply = await CallAsync(() => client.ChatAsync(request, headers, deadline, ct).ResponseAsync, ct);
+
+        using var rows = JsonDocument.Parse(string.IsNullOrEmpty(reply.RowsJson) ? "[]" : reply.RowsJson);
+        return new AiChatAnswer(reply.Answer, reply.Sql.ToList(), reply.Columns.ToList(), rows.RootElement.Clone(),
+            reply.Cached, reply.LatencyMs, reply.Provider, reply.Model);
+    }
+
+    public async Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct)
+    {
+        var headers = new Metadata { { "authorization", $"Bearer {accessToken}" } };
+        var deadline = DateTime.UtcNow.AddSeconds(Math.Min(options.Value.TimeoutSeconds, 15));
+        var reply = await CallAsync(
+            () => client.ListProvidersAsync(new ListProvidersRequest(), headers, deadline, ct).ResponseAsync, ct);
+        return new AiProvidersDto(string.IsNullOrEmpty(reply.DefaultProvider) ? null : reply.DefaultProvider,
+            reply.Providers.Select(p => new AiProviderDto(p.Name, p.Label, p.Model)).ToList());
+    }
+
+    private async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken ct)
+    {
         try
         {
-            reply = await client.ChatAsync(request, headers, deadline, ct);
+            return await call();
         }
         catch (RpcException e) when (e.StatusCode == StatusCode.Cancelled && ct.IsCancellationRequested)
         {
@@ -70,10 +96,6 @@ public sealed class GrpcAiAssistantGateway(
             if (mapped.Status >= 500) log.LogWarning("AI gRPC call failed: {Code} {Detail}", e.StatusCode, e.Status.Detail);
             throw mapped;
         }
-
-        using var rows = JsonDocument.Parse(string.IsNullOrEmpty(reply.RowsJson) ? "[]" : reply.RowsJson);
-        return new AiChatAnswer(reply.Answer, reply.Sql.ToList(), reply.Columns.ToList(), rows.RootElement.Clone(),
-            reply.Cached, reply.LatencyMs);
     }
 
     /// <summary>
@@ -105,22 +127,39 @@ public sealed class HttpAiAssistantGateway(
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private sealed record Turn(string Role, string Content);
-    private sealed record Request(string Question, IReadOnlyList<Turn> History);
+    /// <param name="Provider">null = the AI service's default (FastAPI accepts null).</param>
+    private sealed record Request(string Question, IReadOnlyList<Turn> History, string? Provider);
     private sealed record Reply(
         string Answer, List<string>? Sql, List<string>? Columns, JsonElement Rows, bool Cached,
-        [property: System.Text.Json.Serialization.JsonPropertyName("latency_ms")] int LatencyMs);
+        [property: System.Text.Json.Serialization.JsonPropertyName("latency_ms")] int LatencyMs,
+        string? Provider, string? Model);
+    private sealed record ProvidersReply(string? Default, List<AiProviderDto>? Providers);
 
-    public async Task<AiChatAnswer> ChatAsync(
-        string accessToken, string question, IReadOnlyList<AiChatTurn> history, CancellationToken ct)
+    public Task<AiChatAnswer> ChatAsync(
+        string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
+    {
+        var content = JsonContent.Create(
+            new Request(question, history.Select(t => new Turn(t.Role, t.Content)).ToList(), provider), options: Json);
+        return SendAsync<Reply, AiChatAnswer>(HttpMethod.Post, "ai/chat", content, accessToken, options.Value.TimeoutSeconds,
+            reply =>
+            {
+                var rows = reply.Rows.ValueKind == JsonValueKind.Array ? reply.Rows.Clone() : JsonDocument.Parse("[]").RootElement;
+                return new AiChatAnswer(reply.Answer, reply.Sql ?? [], reply.Columns ?? [], rows, reply.Cached, reply.LatencyMs,
+                    reply.Provider ?? "", reply.Model ?? "");
+            }, ct);
+    }
+
+    public Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct) =>
+        SendAsync<ProvidersReply, AiProvidersDto>(HttpMethod.Get, "ai/providers", null, accessToken,
+            Math.Min(options.Value.TimeoutSeconds, 15), reply => new AiProvidersDto(reply.Default, reply.Providers ?? []), ct);
+
+    private async Task<TResult> SendAsync<TReply, TResult>(HttpMethod method, string path, HttpContent? content,
+        string accessToken, int timeoutSeconds, Func<TReply, TResult> convert, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(options.Value.TimeoutSeconds));
+        timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "ai/chat")
-        {
-            Content = JsonContent.Create(
-                new Request(question, history.Select(t => new Turn(t.Role, t.Content)).ToList()), options: Json),
-        };
+        using var request = new HttpRequestMessage(method, path) { Content = content };
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
 
         try
@@ -134,10 +173,9 @@ public sealed class HttpAiAssistantGateway(
                 throw mapped;
             }
 
-            var reply = await response.Content.ReadFromJsonAsync<Reply>(Json, timeout.Token)
+            var reply = await response.Content.ReadFromJsonAsync<TReply>(Json, timeout.Token)
                 ?? throw new AiServiceException(StatusCodes.Status502BadGateway, "AI provider error.");
-            var rows = reply.Rows.ValueKind == JsonValueKind.Array ? reply.Rows.Clone() : JsonDocument.Parse("[]").RootElement;
-            return new AiChatAnswer(reply.Answer, reply.Sql ?? [], reply.Columns ?? [], rows, reply.Cached, reply.LatencyMs);
+            return convert(reply);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
