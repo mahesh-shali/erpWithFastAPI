@@ -1,0 +1,6 @@
+# Generated: questions, teacher conversations, datasets (contain your business data) and model weights
+data/
+outputs/
+Modelfile
+# llama.cpp converter + quantizer, downloaded by erp_ml.export_ollama
+tools/

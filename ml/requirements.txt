@@ -1,0 +1,22 @@
+# Training environment for ml/ (separate from ai-service: PyTorch is ~3 GB).
+#
+#   cd ml
+#   uv venv --python 3.12 .venv                      # or: py -3.12 -m venv .venv
+#   uv pip install --python .venv -r requirements.txt --index-strategy unsafe-best-match
+#
+# CUDA 12.4 build of PyTorch for the NVIDIA GPU (driver 550+). CPU-only machines: drop the +cu124 suffix
+# and the extra index (training a 1.5B model on a CPU is not practical; data collection and evaluation work).
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.6.0+cu124
+
+transformers==4.51.3      # model + tokenizer (Qwen2.5 chat template with tool calls)
+peft==0.15.2              # LoRA adapters
+accelerate==1.6.0         # Trainer device placement
+datasets==3.5.0
+bitsandbytes==0.45.5      # 4-bit loading (QLoRA) so a 1.5B model trains in 6 GB of GPU memory
+sentencepiece==0.2.0     # llama.cpp convert_hf_to_gguf.py imports it before falling back to the BPE tokenizer
+
+# The pipeline reuses the AI service's agent, SQL guard and DB access, so it needs its packages too.
+-r ../ai-service/requirements.txt
+pytest==8.3.4
+pytest-asyncio==0.24.0
