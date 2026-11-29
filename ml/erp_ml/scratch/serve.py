@@ -15,10 +15,15 @@ instead of a guess.
     # ai-service/.env:  LOCAL_LLM_BASE_URL=http://localhost:8001/v1   LOCAL_LLM_MODEL=erp-tiny
 """
 import argparse
+import hmac
 import json
+import os
 import re
+import threading
 import time
 import uuid
+from collections import OrderedDict
+from pathlib import Path
 from typing import Any, Callable
 
 from .. import common  # noqa: F401  (puts ai-service on sys.path for app.sql_guard)
@@ -130,6 +135,29 @@ def respond(messages: list[dict], predict: Predict, min_confidence: float) -> di
     return completion(NOT_SURE)
 
 
+def cached(predict: Predict, size: int = 256) -> Predict:
+    """The agent asks twice per data question (write the SQL; then answer from its rows), and both turns need the
+    same prediction. SQL and maths are greedy, so the same prompt gives the same output: keep the last `size` of
+    those. Chat replies are sampled and not cached."""
+    memo: OrderedDict[tuple, Any] = OrderedDict()
+    lock = threading.Lock()
+
+    def run(question: str, history: list[tuple[str, str]]):
+        key = (question, tuple(history))
+        with lock:
+            if key in memo:
+                memo.move_to_end(key)
+                return memo[key]
+        p = predict(question, history)
+        if p.kind in ("sql", "calc"):
+            with lock:
+                memo[key] = p
+                while len(memo) > size:
+                    memo.popitem(last=False)
+        return p
+    return run
+
+
 def create_app(predict: Predict, min_confidence: float = 0.6, api_key: str | None = None):
     from fastapi import FastAPI, HTTPException, Request
     from fastapi.concurrency import run_in_threadpool
@@ -137,7 +165,8 @@ def create_app(predict: Predict, min_confidence: float = 0.6, api_key: str | Non
     app = FastAPI(title="erp-tiny")
 
     def check(request: Request):
-        if api_key and request.headers.get("authorization") != f"Bearer {api_key}":
+        given = request.headers.get("authorization", "").encode()
+        if api_key and not hmac.compare_digest(given, f"Bearer {api_key}".encode()):
             raise HTTPException(401, "invalid API key")
 
     @app.get("/health")
@@ -168,16 +197,24 @@ def main() -> None:
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=8001)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8001)))
+    ap.add_argument("--model-dir", type=Path, default=None,
+                    help="folder with model.pt + tokenizer.json (a published bundle); default outputs/erp-tiny")
     ap.add_argument("--device", default="cpu", help="cpu is plenty for ~17M parameters; or cuda")
     ap.add_argument("--temperature", type=float, default=0.7, help="for chat replies (SQL and maths stay greedy)")
     ap.add_argument("--min-confidence", type=float, default=0.6,
                     help="below this, answer 'not sure' instead of running a guess (see evaluate's confidence line)")
-    ap.add_argument("--api-key", default=None, help="require 'Authorization: Bearer <key>' (LOCAL_LLM_API_KEY)")
+    ap.add_argument("--api-key", default=os.environ.get("ERP_TINY_API_KEY") or None,
+                    help="require 'Authorization: Bearer <key>' (the AI service's LOCAL_LLM_API_KEY); "
+                         "default $ERP_TINY_API_KEY")
     args = ap.parse_args()
+    if args.host not in ("127.0.0.1", "localhost") and not (args.api_key and len(args.api_key) >= 16):
+        raise SystemExit("Listening beyond this machine needs --api-key / ERP_TINY_API_KEY (16+ characters).")
 
-    model = ScratchModel(device=args.device)
-    app = create_app(lambda q, h: model.predict([q], [h], args.temperature)[0], args.min_confidence, args.api_key)
+    model = (ScratchModel(args.model_dir / "model.pt", args.model_dir / "tokenizer.json", device=args.device)
+             if args.model_dir else ScratchModel(device=args.device))
+    app = create_app(cached(lambda q, h: model.predict([q], [h], args.temperature)[0]), args.min_confidence,
+                     args.api_key)
     uvicorn.run(app, host=args.host, port=args.port)
 
 

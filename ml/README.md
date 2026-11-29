@@ -245,6 +245,44 @@ Knobs: `pretrain --steps` (27,000 used: ~440M tokens), `--d 512 --layers 8` (big
 `serve --temperature`, `--min-confidence`. `data/corpus/` (~2.7 GB with the .bin files) can be deleted after
 pretraining unless you want to pretrain again or use `--replay`.
 
+### erp-tiny on Render (production, free plan)
+
+```
+browser -> API -> erpwithfastapi-ai (free) --HTTPS + Bearer key--> erpwithfastapi-tiny (free, 512 MB, 0.1 CPU)
+                                                                     erp_ml.scratch.serve, weights from your
+                                                                     private Hugging Face repo
+```
+
+Measured in the image with the free plan's limits (`docker run -m 512m --cpus 0.1`): 230 MB of RAM, ready ~20 s
+after start, chat ~5 s, maths ~1.5 s, a data question ~1.5 s (the second turn comes from a cache: SQL and maths
+are deterministic). A free instance sleeps after 15 minutes idle; the first question after that waits about a
+minute (the API's `AiService__TimeoutSeconds` is 180 for that). Free instance hours are shared by all your free
+services (750 a month), and sleeping ones don't use any.
+
+1. **Publish the weights** (once per retrain). The repo is created private, and publishing to a public one is
+   refused: the weights contain names from your data.
+   ```bash
+   $env:HF_TOKEN="hf_..."                                   # a WRITE token (PowerShell)
+   python -m erp_ml.scratch.publish --repo <hf-user>/erp-tiny
+   ```
+   It checks the quality gate (`evaluate` at 80%+ execution accuracy), uploads `model.pt` (fp16, 42 MB) and
+   `tokenizer.json`, and prints `MODEL_URL=https://huggingface.co/<hf-user>/erp-tiny/resolve/<commit>`.
+2. **Optional: test the image** with the free plan's limits (Docker Desktop):
+   ```bash
+   python -m erp_ml.scratch.publish --dry-run              # bundle only
+   docker build -f ml/deploy-tiny/Dockerfile -t erp-tiny .  # from the repository root
+   docker run --rm -p 10000:10000 -m 512m --cpus 0.1 -e ERP_TINY_API_KEY=local-test-key-123456 \
+     -v "$PWD/ml/outputs/erp-tiny/bundle:/model:ro" erp-tiny
+   ```
+3. **Create the service**: `render.yaml` has `erpwithfastapi-tiny` and the AI service's `LOCAL_LLM_*` pointing at
+   it. Render dashboard > Blueprints > sync. It asks for `MODEL_URL` (step 1) and `HF_TOKEN` (a separate **read**
+   token). `ERP_TINY_API_KEY` is generated and handed to the AI service as `LOCAL_LLM_API_KEY`.
+4. **Redeploy the AI service and the API** so they pick up `LOCAL_LLM_*` and the longer timeout, then check
+   `GET /api/ai/providers` lists two providers; the AI Assistant then shows the model picker.
+
+New model: retrain, publish, set the new `MODEL_URL` on `erpwithfastapi-tiny` (saving redeploys it). Rollback:
+the previous `MODEL_URL` (Hugging Face > Files and versions). Off: clear `LOCAL_LLM_BASE_URL` on the AI service.
+
 ## Next
 
 Next: a forecasting model (sales per item, reorder prediction) with pandas + LightGBM on the same database.

@@ -1,0 +1,6 @@
+# erp-tiny model server (ml/deploy-tiny/Dockerfile). torch (CPU) is installed separately from PyTorch's index.
+# Same versions as ml/.venv and ai-service, so the tokenizer file and the SQL guard behave identically.
+tokenizers==0.21.4
+fastapi==0.165.0
+uvicorn==0.32.1
+sqlglot==25.34.1
