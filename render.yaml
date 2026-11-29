@@ -103,8 +103,8 @@ services:
         value: http
       - key: AiService__BaseUrl
         value: https://erpwithfastapi-ai.onrender.com
-      - key: AiService__TimeoutSeconds  # a free AI instance may be waking from sleep (~1 min)
-        value: "120"
+      - key: AiService__TimeoutSeconds  # free AI instance + free erp-tiny may both be waking from sleep (~1 min each)
+        value: "180"
       # New-device sign-in alerts. Without SMTP_USERNAME/SMTP_PASSWORD the API only logs them.
       - key: SMTP_HOST
         value: smtp.gmail.com
@@ -153,19 +153,45 @@ services:
         value: erp-clients
       - key: CORS_ORIGINS
         value: https://erpwithfastapi.onrender.com
-      # The chat's "Local model" = your fine-tuned erp-sql on erpwithfastapi-llm (below). Uncomment together
-      # with that service. Groq stays the default; users pick "Local model" in the AI Assistant.
-      # - key: LOCAL_LLM_BASE_URL
-      #   value: https://erpwithfastapi-llm.onrender.com/v1
-      # - key: LOCAL_LLM_MODEL
-      #   value: erp-sql
-      # - key: LOCAL_LLM_API_KEY
-      #   fromService:
-      #     type: web
-      #     name: erpwithfastapi-llm
-      #     envVarKey: OLLAMA_API_KEY
-      # - key: LOCAL_LLM_MAX_CONCURRENCY   # the model server runs one generation at a time
-      #   value: "1"
+      # The chat's "Local model" = erp-tiny, your from-scratch model on erpwithfastapi-tiny (below). Groq stays
+      # the default; users pick "Local model" in the AI Assistant (ml/README.md > erp-tiny on Render).
+      - key: LOCAL_LLM_BASE_URL
+        value: https://erpwithfastapi-tiny.onrender.com/v1
+      - key: LOCAL_LLM_MODEL
+        value: erp-tiny
+      - key: LOCAL_LLM_API_KEY
+        fromService:
+          type: web
+          name: erpwithfastapi-tiny
+          envVarKey: ERP_TINY_API_KEY
+      - key: LOCAL_LLM_MAX_CONCURRENCY   # one generation at a time on 0.1 CPU
+        value: "1"
+      - key: LOCAL_LLM_TIMEOUT_SECONDS   # per LLM call; covers erp-tiny waking from sleep
+        value: "150"
+      # To use the fine-tuned erp-sql instead (paid, erpwithfastapi-llm below): point LOCAL_LLM_BASE_URL at
+      # https://erpwithfastapi-llm.onrender.com/v1, LOCAL_LLM_MODEL=erp-sql, and take LOCAL_LLM_API_KEY from
+      # erpwithfastapi-llm's OLLAMA_API_KEY. One local model at a time.
+
+  # erp-tiny: the 17.5M-parameter model trained from scratch (ml/erp_ml/scratch), CPU only. Measured with the
+  # free plan's limits (512 MB, 0.1 CPU): 230 MB of RAM, ready ~20 s after start, ~1-5 s per answer. Free
+  # instances sleep after 15 minutes idle; the first question after that waits ~1 minute.
+  # Publish the weights first (python -m erp_ml.scratch.publish --repo <hf-user>/erp-tiny), then sync.
+  - type: web
+    name: erpwithfastapi-tiny
+    runtime: docker
+    dockerfilePath: ./ml/deploy-tiny/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health        # answers only once the model is loaded
+    autoDeployTrigger: "off"        # redeploy when you change MODEL_URL (a newly published model)
+    envVars:
+      - key: ERP_TINY_API_KEY       # the AI service reads it via fromService above
+        generateValue: true
+      - key: MODEL_URL
+        sync: false                 # printed by publish: https://huggingface.co/<user>/erp-tiny/resolve/<commit>
+      - key: HF_TOKEN
+        sync: false                 # Hugging Face READ token for that private repo
 
   # Model server for your fine-tuned model (ml/README.md > Deploy to Render). Commented out because it costs
   # money: a 1.5B model needs ~1.4 GB of RAM, more than the free/Starter 512 MB, so it needs plan `standard`

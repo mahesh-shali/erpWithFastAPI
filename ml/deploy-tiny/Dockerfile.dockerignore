@@ -1,0 +1,8 @@
+# The build context is the repository root: send only what the Dockerfile copies (no .venv, data or weights).
+*
+!ml/deploy-tiny/requirements.txt
+!ml/deploy-tiny/start.sh
+!ml/erp_ml/**
+!ai-service/app/__init__.py
+!ai-service/app/sql_guard.py
+**/__pycache__

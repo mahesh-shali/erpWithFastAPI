@@ -19,7 +19,9 @@ from erp_ml.scratch.data import (  # noqa: E402
     CHAT, OFF_TOPIC, OFF_TOPIC_REPLY, build, chat, detemplate, relative_year, variants, wordings)
 from erp_ml.scratch.generate import Prediction, predict_batch  # noqa: E402
 from erp_ml.scratch.model import Config, TinyGPT  # noqa: E402
-from erp_ml.scratch.serve import NOT_SURE, QUERY_FAILED, create_app, grounded, history_of, respond  # noqa: E402
+from erp_ml.scratch.publish import check_quality  # noqa: E402
+from erp_ml.scratch.serve import (  # noqa: E402
+    NOT_SURE, QUERY_FAILED, cached, create_app, grounded, history_of, respond)
 from erp_ml.scratch.tokenizer import ASSISTANT, CALC, DOC, EOS, INTRO, PAD, SQL, USER, Codec, train_tokenizer  # noqa
 from erp_ml.scratch.train import batch_tensors, is_right, loss_of  # noqa: E402
 
@@ -321,6 +323,24 @@ def test_invented_names_are_not_run():
                     "revenue this year")
 
 
+def test_cache_reuses_sql_and_maths_but_not_chat():
+    calls = []
+
+    def predict(q, h):
+        calls.append(q)
+        return pred("text", text="hi") if q == "hello" else pred(sql="SELECT 1")
+    run = cached(predict, size=2)
+    run("customers in Pune", [])
+    run("customers in Pune", [])            # turn 2 of the same question: no second generation
+    run("hello", [])
+    run("hello", [])                        # sampled replies are generated every time
+    assert calls == ["customers in Pune", "hello", "hello"]
+    run("a", [])
+    run("b", [])
+    run("customers in Pune", [])            # evicted (size 2)
+    assert calls[-1] == "customers in Pune"
+
+
 def test_openai_client_understands_the_server():
     from fastapi.testclient import TestClient
     from openai.types.chat import ChatCompletion
@@ -332,6 +352,13 @@ def test_openai_client_understands_the_server():
                     headers={"Authorization": "Bearer k"})
     parsed = ChatCompletion.model_validate(r.json())
     assert parsed.choices[0].message.tool_calls[0].function.name == "run_sql"
+
+
+def test_publish_quality_gate():
+    assert not check_quality(None, 0.8)[0]
+    assert not check_quality({"sql_execution_accuracy": None}, 0.8)[0]    # --no-db evaluation
+    assert not check_quality({"sql_execution_accuracy": 0.7}, 0.8)[0]
+    assert check_quality({"sql_execution_accuracy": 0.942}, 0.8)[0]
 
 
 def test_pipeline_plan():
