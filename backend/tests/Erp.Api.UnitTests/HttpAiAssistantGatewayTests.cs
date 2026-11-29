@@ -42,11 +42,12 @@ public class HttpAiAssistantGatewayTests
     {
         var handler = Handler(HttpStatusCode.OK, """
             {"answer": "You have 42 customers.", "sql": ["SELECT 1"], "columns": ["n", "day"],
-             "rows": [[42, "2026-01-02"], [12.5, null]], "cached": true, "latency_ms": 17}
+             "rows": [[42, "2026-01-02"], [12.5, null]], "cached": true, "latency_ms": 17,
+             "provider": "local", "model": "qwen2.5:7b"}
             """);
 
         var a = await Gateway(handler).ChatAsync("tok-123", "How many?",
-            [new AiChatTurn("user", "hi"), new AiChatTurn("assistant", "hello")], CancellationToken.None);
+            [new AiChatTurn("user", "hi"), new AiChatTurn("assistant", "hello")], "local", CancellationToken.None);
 
         handler.Request!.Method.Should().Be(HttpMethod.Post);
         handler.Request.RequestUri.Should().Be(new Uri("https://ai.example.test/ai/chat"));
@@ -54,6 +55,7 @@ public class HttpAiAssistantGatewayTests
         using (var sent = JsonDocument.Parse(handler.Body!))
         {
             sent.RootElement.GetProperty("question").GetString().Should().Be("How many?");
+            sent.RootElement.GetProperty("provider").GetString().Should().Be("local");
             sent.RootElement.GetProperty("history").EnumerateArray()
                 .Select(t => (t.GetProperty("role").GetString(), t.GetProperty("content").GetString()))
                 .Should().Equal(("user", "hi"), ("assistant", "hello"));
@@ -71,7 +73,7 @@ public class HttpAiAssistantGatewayTests
     public async Task Missing_optional_fields_become_empty()
     {
         var a = await Gateway(Handler(HttpStatusCode.OK, """{"answer": "ok"}"""))
-            .ChatAsync("t", "q", [], CancellationToken.None);
+            .ChatAsync("t", "q", [], null, CancellationToken.None);
 
         a.Sql.Should().BeEmpty();
         a.Columns.Should().BeEmpty();
@@ -97,7 +99,7 @@ public class HttpAiAssistantGatewayTests
     {
         var gateway = Gateway(Handler(upstream, body));
 
-        var act = () => gateway.ChatAsync("t", "q", [], CancellationToken.None);
+        var act = () => gateway.ChatAsync("t", "q", [], null, CancellationToken.None);
 
         var e = (await act.Should().ThrowAsync<AiServiceException>()).Which;
         e.Status.Should().Be(status);
@@ -110,7 +112,7 @@ public class HttpAiAssistantGatewayTests
         var gateway = Gateway(new FakeHandler((_, _) =>
             throw new HttpRequestException("No such host is known. (ai.example.test:443)")));
 
-        var e = (await gateway.Invoking(g => g.ChatAsync("t", "q", [], CancellationToken.None))
+        var e = (await gateway.Invoking(g => g.ChatAsync("t", "q", [], null, CancellationToken.None))
             .Should().ThrowAsync<AiServiceException>()).Which;
 
         e.Status.Should().Be(StatusCodes.Status503ServiceUnavailable);
@@ -122,7 +124,7 @@ public class HttpAiAssistantGatewayTests
     {
         var gateway = Gateway(Handler(HttpStatusCode.OK, "<html>not json</html>", "text/html"));
 
-        var e = (await gateway.Invoking(g => g.ChatAsync("t", "q", [], CancellationToken.None))
+        var e = (await gateway.Invoking(g => g.ChatAsync("t", "q", [], null, CancellationToken.None))
             .Should().ThrowAsync<AiServiceException>()).Which;
 
         e.Status.Should().Be(StatusCodes.Status502BadGateway);
@@ -137,7 +139,7 @@ public class HttpAiAssistantGatewayTests
             return Respond(HttpStatusCode.OK, "{}");
         }), timeoutSeconds: 1);
 
-        var e = (await gateway.Invoking(g => g.ChatAsync("t", "q", [], CancellationToken.None))
+        var e = (await gateway.Invoking(g => g.ChatAsync("t", "q", [], null, CancellationToken.None))
             .Should().ThrowAsync<AiServiceException>()).Which;
 
         e.Status.Should().Be(StatusCodes.Status504GatewayTimeout);
@@ -154,9 +156,47 @@ public class HttpAiAssistantGatewayTests
             return Respond(HttpStatusCode.OK, "{}");
         }));
 
-        var act = () => gateway.ChatAsync("t", "q", [], cts.Token);
+        var act = () => gateway.ChatAsync("t", "q", [], null, cts.Token);
 
         var thrown = await act.Should().ThrowAsync<OperationCanceledException>();
         thrown.Which.Should().NotBeOfType<AiServiceException>();
+    }
+
+    [Fact]
+    public async Task Answer_reports_the_provider_and_model()
+    {
+        var handler = Handler(HttpStatusCode.OK, """
+            {"answer": "ok", "sql": [], "columns": [], "rows": [], "cached": false, "latency_ms": 1,
+             "provider": "groq", "model": "openai/gpt-oss-120b"}
+            """);
+        var a = await Gateway(handler).ChatAsync("t", "q", [], null, CancellationToken.None);
+        (a.Provider, a.Model).Should().Be(("groq", "openai/gpt-oss-120b"));
+        using var sent = JsonDocument.Parse(handler.Body!);
+        sent.RootElement.GetProperty("provider").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Lists_providers_from_the_rest_endpoint()
+    {
+        var handler = Handler(HttpStatusCode.OK, """
+            {"default": "local", "providers": [{"name": "local", "label": "Local model", "model": "llama3.1:8b"}]}
+            """);
+
+        var p = await Gateway(handler).ListProvidersAsync("tok-7", CancellationToken.None);
+
+        handler.Request!.Method.Should().Be(HttpMethod.Get);
+        handler.Request.RequestUri.Should().Be(new Uri("https://ai.example.test/ai/providers"));
+        handler.Request.Headers.Authorization!.ToString().Should().Be("Bearer tok-7");
+        p.Default.Should().Be("local");
+        p.Providers.Should().ContainSingle().Which.Should().Be(new Erp.Api.Contracts.AiProviderDto("local", "Local model", "llama3.1:8b"));
+    }
+
+    [Fact]
+    public async Task Listing_providers_maps_errors_like_chat()
+    {
+        var gateway = Gateway(Handler(HttpStatusCode.Unauthorized, """{"detail": "Invalid token"}"""));
+        var e = (await gateway.Invoking(g => g.ListProvidersAsync("t", CancellationToken.None))
+            .Should().ThrowAsync<AiServiceException>()).Which;
+        e.Status.Should().Be(StatusCodes.Status401Unauthorized);
     }
 }

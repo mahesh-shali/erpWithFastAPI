@@ -21,15 +21,26 @@ public class AiChatTests(ApiFactory factory)
         public string? Token;
         public string? Question;
         public IReadOnlyList<AiChatTurn>? History;
+        public string? Provider = "(not called)";
         public AiServiceException? Fail;
 
-        public Task<AiChatAnswer> ChatAsync(string accessToken, string question, IReadOnlyList<AiChatTurn> history, CancellationToken ct)
+        public Task<AiChatAnswer> ChatAsync(
+            string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
         {
-            (Token, Question, History) = (accessToken, question, history);
+            (Token, Question, History, Provider) = (accessToken, question, history, provider);
             if (Fail is not null) throw Fail;
             using var rows = JsonDocument.Parse("""[[42, "2026-01-02", 12.5]]""");
             return Task.FromResult(new AiChatAnswer("You have 42 customers.", ["SELECT 1"], ["n", "day", "x"],
-                rows.RootElement.Clone(), false, 31));
+                rows.RootElement.Clone(), false, 31, provider ?? "groq", provider == "local" ? "qwen2.5:7b" : "openai/gpt-oss-120b"));
+        }
+
+        public Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct)
+        {
+            Token = accessToken;
+            if (Fail is not null) throw Fail;
+            return Task.FromResult(new AiProvidersDto("groq", [
+                new AiProviderDto("groq", "Groq (cloud)", "openai/gpt-oss-120b"),
+                new AiProviderDto("local", "Local model", "qwen2.5:7b")]));
         }
     }
 
@@ -69,6 +80,49 @@ public class AiChatTests(ApiFactory factory)
         body.GetProperty("rows").GetRawText().Should().Be("""[[42,"2026-01-02",12.5]]""");
         body.GetProperty("cached").GetBoolean().Should().BeFalse();
         body.GetProperty("latency_ms").GetInt32().Should().Be(31); // same key as the AI service's /ai/chat
+        body.GetProperty("provider").GetString().Should().Be("groq");
+        body.GetProperty("model").GetString().Should().Be("openai/gpt-oss-120b");
+        ai.Provider.Should().BeNull(); // no choice = the AI service's default
+    }
+
+    [Fact]
+    public async Task Forwards_the_chosen_llm_provider()
+    {
+        var (c, _, ai) = await Owner();
+
+        var res = await c.PostAsJsonAsync("/api/ai/chat", new { question = "How many customers?", provider = "local" });
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK, await res.Content.ReadAsStringAsync());
+        ai.Provider.Should().Be("local");
+        var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+        body.GetProperty("provider").GetString().Should().Be("local");
+        body.GetProperty("model").GetString().Should().Be("qwen2.5:7b");
+    }
+
+    [Fact]
+    public async Task Lists_the_llm_providers_with_the_callers_token()
+    {
+        var (c, token, ai) = await Owner();
+
+        var res = await c.GetAsync("/api/ai/providers");
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK, await res.Content.ReadAsStringAsync());
+        ai.Token.Should().Be(token);
+        var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+        body.GetProperty("default").GetString().Should().Be("groq");
+        body.GetProperty("providers").EnumerateArray().Select(p => p.GetProperty("name").GetString())
+            .Should().Equal("groq", "local");
+        body.GetProperty("providers")[1].GetProperty("model").GetString().Should().Be("qwen2.5:7b");
+    }
+
+    [Fact]
+    public async Task Providers_requires_authentication()
+    {
+        var (c, _, ai) = await Owner();
+        c.DefaultRequestHeaders.Authorization = null;
+
+        (await c.GetAsync("/api/ai/providers")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        ai.Token.Should().BeNull();
     }
 
     [Fact]
@@ -84,6 +138,7 @@ public class AiChatTests(ApiFactory factory)
     [Theory]
     [InlineData("""{"question":""}""")]
     [InlineData("""{"question":"ok","history":[{"role":"robot","content":"x"}]}""")]
+    [InlineData("""{"question":"ok","provider":"Local; DROP"}""")]
     public async Task Invalid_input_is_rejected_before_calling_the_ai_service(string json)
     {
         var (c, _, ai) = await Owner();

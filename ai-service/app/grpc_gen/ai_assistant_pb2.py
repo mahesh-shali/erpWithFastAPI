@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x12\x61i_assistant.proto\x12\terp.ai.v1\",\n\x0bHistoryTurn\x12\x0c\n\x04role\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\"H\n\x0b\x43hatRequest\x12\x10\n\x08question\x18\x01 \x01(\t\x12\'\n\x07history\x18\x02 \x03(\x0b\x32\x16.erp.ai.v1.HistoryTurn\"p\n\tChatReply\x12\x0e\n\x06\x61nswer\x18\x01 \x01(\t\x12\x0b\n\x03sql\x18\x02 \x03(\t\x12\x0f\n\x07\x63olumns\x18\x03 \x03(\t\x12\x11\n\trows_json\x18\x04 \x01(\t\x12\x0e\n\x06\x63\x61\x63hed\x18\x05 \x01(\x08\x12\x12\n\nlatency_ms\x18\x06 \x01(\x05\x32\x43\n\x0b\x41iAssistant\x12\x34\n\x04\x43hat\x12\x16.erp.ai.v1.ChatRequest\x1a\x14.erp.ai.v1.ChatReplyB\x12\xaa\x02\x0f\x45rp.Api.Grpc.Aib\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x12\x61i_assistant.proto\x12\terp.ai.v1\",\n\x0bHistoryTurn\x12\x0c\n\x04role\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\"Z\n\x0b\x43hatRequest\x12\x10\n\x08question\x18\x01 \x01(\t\x12\'\n\x07history\x18\x02 \x03(\x0b\x32\x16.erp.ai.v1.HistoryTurn\x12\x10\n\x08provider\x18\x03 \x01(\t\"\x91\x01\n\tChatReply\x12\x0e\n\x06\x61nswer\x18\x01 \x01(\t\x12\x0b\n\x03sql\x18\x02 \x03(\t\x12\x0f\n\x07\x63olumns\x18\x03 \x03(\t\x12\x11\n\trows_json\x18\x04 \x01(\t\x12\x0e\n\x06\x63\x61\x63hed\x18\x05 \x01(\x08\x12\x12\n\nlatency_ms\x18\x06 \x01(\x05\x12\x10\n\x08provider\x18\x07 \x01(\t\x12\r\n\x05model\x18\x08 \x01(\t\"\x16\n\x14ListProvidersRequest\"9\n\x0bLlmProvider\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\r\n\x05label\x18\x02 \x01(\t\x12\r\n\x05model\x18\x03 \x01(\t\"Y\n\x12ListProvidersReply\x12\x18\n\x10\x64\x65\x66\x61ult_provider\x18\x01 \x01(\t\x12)\n\tproviders\x18\x02 \x03(\x0b\x32\x16.erp.ai.v1.LlmProvider2\x94\x01\n\x0b\x41iAssistant\x12\x34\n\x04\x43hat\x12\x16.erp.ai.v1.ChatRequest\x1a\x14.erp.ai.v1.ChatReply\x12O\n\rListProviders\x12\x1f.erp.ai.v1.ListProvidersRequest\x1a\x1d.erp.ai.v1.ListProvidersReplyB\x12\xaa\x02\x0f\x45rp.Api.Grpc.Aib\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -36,9 +36,15 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_HISTORYTURN']._serialized_start=33
   _globals['_HISTORYTURN']._serialized_end=77
   _globals['_CHATREQUEST']._serialized_start=79
-  _globals['_CHATREQUEST']._serialized_end=151
-  _globals['_CHATREPLY']._serialized_start=153
-  _globals['_CHATREPLY']._serialized_end=265
-  _globals['_AIASSISTANT']._serialized_start=267
-  _globals['_AIASSISTANT']._serialized_end=334
+  _globals['_CHATREQUEST']._serialized_end=169
+  _globals['_CHATREPLY']._serialized_start=172
+  _globals['_CHATREPLY']._serialized_end=317
+  _globals['_LISTPROVIDERSREQUEST']._serialized_start=319
+  _globals['_LISTPROVIDERSREQUEST']._serialized_end=341
+  _globals['_LLMPROVIDER']._serialized_start=343
+  _globals['_LLMPROVIDER']._serialized_end=400
+  _globals['_LISTPROVIDERSREPLY']._serialized_start=402
+  _globals['_LISTPROVIDERSREPLY']._serialized_end=491
+  _globals['_AIASSISTANT']._serialized_start=494
+  _globals['_AIASSISTANT']._serialized_end=642
 # @@protoc_insertion_point(module_scope)

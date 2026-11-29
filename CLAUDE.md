@@ -16,6 +16,7 @@ Multi-tenant ERP with an AI chatbot that answers business questions by generatin
 | `desktop/` | Electron 33, same React renderer (HashRouter), esbuild, electron-builder | Desktop client for the same API; own version/release cycle. See [desktop/README.md](desktop/README.md) |
 | `infra/` | nginx, PgBouncer, k8s, Prometheus/Grafana | Edge routing (`/` SPA, `/api/*`, `/ai/*`), observability for local load tests |
 | `load-tests/` | k6, Go (`conn-soak`) | Load profiles; results in `load-tests/results/` |
+| `ml/` | PyTorch, PEFT (LoRA), Ollama, own `.venv` | Fine-tunes the chat's "Local model" on its own answer key (`erp_ml/gold.py`: correct SQL per question template, run on your DB by `synth`; no Groq needed, `--teacher` adds it): `python -m erp_ml.pipeline`; `erp_ml/scratch/` = "erp-tiny", a 17.5M-param model trained from random weights: pretrained on public English (TinyStories + SODA, downloaded to `ml/data/corpus/`), then fine-tuned on the answer key, small talk and maths written as a `<calc>` expression that Python computes (`python -m erp_ml.scratch`, served OpenAI-compatible on :8001 by `erp_ml.scratch.serve`); `ml/deploy/` = Render model server (Ollama behind Caddy auth). See [ml/README.md](ml/README.md); `data/`, `outputs/` are gitignored |
 
 `db/init/*.sql` is **legacy and unused** (nothing references it; it still has the old `users.role` text column).
 The schema source of truth is `backend/src/Erp.Api/Data/Migrations/`.
@@ -112,7 +113,9 @@ re-checks everything. The REST `/ai/chat` and gRPC share `chat_flow.answer()`. A
 mapping). Production on Render uses it: the AI service is on the free plan, which can't receive private-network traffic.
 
 **AI chat flow** (`ai-service/app/`): `auth.py` (JWT + session) → Redis rate limit and answer cache
-(`cache.py`, keyed by org + question + user's readable pages) → `agent.py` tool loop with schema prompt from
+(`cache.py`, keyed by org + provider/model + question + user's readable pages) → `llm.py` picks the LLM the user chose
+(`groq` = Groq, `local` = any OpenAI-compatible server such as Ollama via `LOCAL_LLM_BASE_URL`; only configured ones
+are offered, `GET /api/ai/providers`; `LLM_PROVIDER` is the default) → `agent.py` tool loop with schema prompt from
 `schema.py` → every SQL passes `sql_guard.py` (sqlglot AST: single SELECT, allow-listed tables, blocked
 functions, forced LIMIT) → `db.py` executes under RLS → audited via `log_chat()`. Tables the AI may touch
 for a user depend on page rights (`PAGE_TABLES` in `sql_guard.py`).

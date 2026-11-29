@@ -3,6 +3,7 @@ import uuid
 
 import groq
 import httpx
+import openai
 import pytest
 
 from app.agent import SYSTEM_PROMPT, NL2SQLAgent
@@ -140,3 +141,62 @@ async def test_history_is_prepended_after_system_prompt(fake_executor):
     await NL2SQLAgent(llm, fake_executor, model="m").ask("and its price?", ORG_A, hist)
     msgs = llm.calls[0]["messages"]
     assert msgs[0]["role"] == "system" and msgs[1:3] == hist and msgs[-1]["content"] == "and its price?"
+
+
+# ---------- local models (Ollama, LM Studio, ...) ----------
+async def test_token_limit_parameter_name_is_configurable(fake_executor):
+    llm = FakeLLM([response(text_block("hi"))])
+    await NL2SQLAgent(llm, fake_executor, model="qwen2.5:7b", max_tokens=321, token_param="max_tokens").ask("q", ORG_A)
+    assert llm.calls[0]["max_tokens"] == 321 and "max_completion_tokens" not in llm.calls[0]
+
+
+async def test_reasoning_text_is_stripped_from_the_answer(fake_executor):
+    res = await make_agent([response(text_block("<think>count rows first</think>\n\nYou have **3** users."))],
+                           fake_executor).ask("q", ORG_A)
+    assert res.answer == "You have **3** users."
+
+
+@pytest.mark.parametrize("text", [
+    '{"name": "run_sql", "arguments": {"sql": "SELECT count(*) AS n FROM customers"}}',
+    '```json\n{"name": "run_sql", "parameters": {"sql": "SELECT count(*) AS n FROM customers"}}\n```',
+])
+async def test_local_model_tool_call_written_as_text_is_run(fake_executor, text):
+    llm = FakeLLM([response(text_block(text)), response(text_block("You have 42 customers."))])
+    agent = NL2SQLAgent(llm, fake_executor, model="m", text_tool_calls=True)
+    res = await agent.ask("How many customers?", ORG_A)
+    assert res.answer == "You have 42 customers." and res.rows == [[42]]
+    assert len(fake_executor.executed) == 1
+    echoed = llm.calls[1]["messages"][-2]
+    assert echoed["tool_calls"][0]["function"]["name"] == "run_sql"
+    assert tool_msgs(llm.calls[1])[-1]["tool_call_id"] == echoed["tool_calls"][0]["id"]
+
+
+@pytest.mark.parametrize("text", [
+    '{"name": "run_sql", "arguments": {"sql": "SELECT 1"}}',   # off by default (Groq)
+])
+async def test_text_tool_calls_are_ignored_unless_enabled(fake_executor, text):
+    res = await make_agent([response(text_block(text))], fake_executor).ask("q", ORG_A)
+    assert res.answer == text and fake_executor.executed == []
+
+
+@pytest.mark.parametrize("text", ['{"name": "drop_db", "arguments": {}}', '{"sql": 1}', "{not json", "plain words"])
+async def test_text_that_is_not_a_run_sql_call_stays_the_answer(fake_executor, text):
+    llm = FakeLLM([response(text_block(text))])
+    res = await NL2SQLAgent(llm, fake_executor, model="m", text_tool_calls=True).ask("q", ORG_A)
+    assert res.answer == text and fake_executor.executed == []
+
+
+async def test_ollama_tool_call_parse_error_is_retried(fake_executor):
+    req = httpx.Request("POST", "http://localhost:11434/v1/chat/completions")
+    err = openai.InternalServerError("error parsing tool call: raw='{\"sql\": SELECT'",
+                                     response=httpx.Response(500, request=req), body=None)
+    llm = FakeLLM([err, response(text_block("recovered"))])
+    res = await NL2SQLAgent(llm, fake_executor, model="m").ask("q", ORG_A)
+    assert res.answer == "recovered" and len(llm.calls) == 2
+
+
+async def test_other_local_server_errors_propagate(fake_executor):
+    req = httpx.Request("POST", "http://localhost:11434/v1/chat/completions")
+    err = openai.NotFoundError("model 'llama9' not found", response=httpx.Response(404, request=req), body=None)
+    with pytest.raises(openai.NotFoundError):
+        await NL2SQLAgent(FakeLLM([err]), fake_executor, model="llama9").ask("q", ORG_A)

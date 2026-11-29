@@ -79,6 +79,14 @@ export async function startMockServer(): Promise<MockServer> {
     }
     if (!authed) return send(res, 401, { title: 'Unauthorized' });
 
+    if (path === '/api/chat/stream') {
+      // Like the real API: the Messages live stream stays open. Without this the app's stream got a 404 and
+      // retried in the background (1 s, 2 s, 4 s ...); a retry landing right after revokeAll() signed the
+      // user out on its own and raced the test's own click (flaky in CI).
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+      res.write('event: ready\ndata: {}\n\n');
+      return;
+    }
     if (path === '/api/me/permissions') return send(res, 200, { role: 'SuperAdmin', pages });
     if (path === '/api/dashboard/stats') return send(res, 200, { customers: 42, products: 17, orders: 128, revenue: 98765.5, lowStockProducts: 3 });
     if (path === '/api/auth/sessions') {
@@ -110,6 +118,9 @@ export async function startMockServer(): Promise<MockServer> {
     url: `http://127.0.0.1:${port}`,
     log,
     revokeAll: () => sessions.forEach((s) => { s.revoked = true; }),
-    close: () => new Promise((r) => server.close(() => r())),
+    close: () => new Promise((r) => {
+      server.close(() => r());
+      server.closeAllConnections(); // open event streams would otherwise keep close() waiting
+    }),
   };
 }

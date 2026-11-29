@@ -1,11 +1,14 @@
 import uuid
 
 import fakeredis.aioredis
+import httpx
+import openai
 import pytest
 from fastapi.testclient import TestClient
 
 from app.agent import NL2SQLAgent
 from app.cache import AccessGuard, AnswerCache, RateLimiter
+from app.llm import GROQ, LOCAL, LlmProviders, Provider
 from app.main import app
 from tests.conftest import ORG_A, ORG_B, FakeLLM, FakeExecutor, make_token, response, text_block, tool_block
 
@@ -21,7 +24,7 @@ def client_factory():
             response(text_block("You have 42 customers.")),
         ])
         redis = fakeredis.aioredis.FakeRedis()
-        app.state.agent = NL2SQLAgent(llm, ex, model="m")
+        app.state.llm = LlmProviders.single(NL2SQLAgent(llm, ex, model="m"))
         app.state.executor = ex
         app.state.cache = AnswerCache(redis, 60)
         app.state.limiter = RateLimiter(redis, rate_limit)
@@ -34,7 +37,7 @@ def client_factory():
     yield build
     for c in created:
         c.__exit__(None, None, None)
-    for attr in ("agent", "executor", "cache", "limiter", "access"):
+    for attr in ("llm", "executor", "cache", "limiter", "access"):
         if hasattr(app.state, attr):
             delattr(app.state, attr)
 
@@ -174,3 +177,77 @@ def test_answer_cache_is_not_shared_between_users_with_different_rights(client_f
     ex.readable_pages = ["ai-chat", "products"]
     limited = c.post("/ai/chat", json={"question": "same q"}, headers=auth()).json()
     assert full["answer"] == "A" and limited["answer"] == "B" and not limited["cached"]
+
+
+# ---------- choosing the LLM (Groq or a local model) ----------
+@pytest.fixture
+def two_models():
+    """REST app with both providers: Groq answers 'cloud', the local model answers 'local'."""
+    ex = FakeExecutor()
+    redis = fakeredis.aioredis.FakeRedis()
+    cloud = FakeLLM([response(text_block("cloud")) for _ in range(3)])
+    local = FakeLLM([response(text_block("<think>hmm</think>local")) for _ in range(3)])
+    app.state.llm = LlmProviders([
+        Provider(GROQ, "Groq (cloud)", NL2SQLAgent(cloud, ex, model="openai/gpt-oss-120b")),
+        Provider(LOCAL, "Local model", NL2SQLAgent(local, ex, model="qwen2.5:7b", token_param="max_tokens")),
+    ], default=GROQ)
+    app.state.executor = ex
+    app.state.cache = AnswerCache(redis, 60)
+    app.state.limiter = RateLimiter(redis, 20)
+    app.state.access = AccessGuard(redis, ex, 30)
+    with TestClient(app) as c:
+        yield c, cloud, local
+    for attr in ("llm", "executor", "cache", "limiter", "access"):
+        delattr(app.state, attr)
+
+
+def test_providers_lists_configured_models_and_needs_a_token(two_models):
+    c, *_ = two_models
+    assert c.get("/ai/providers").status_code == 401
+    assert c.get("/ai/providers", headers=auth()).json() == {"default": "groq", "providers": [
+        {"name": "groq", "label": "Groq (cloud)", "model": "openai/gpt-oss-120b"},
+        {"name": "local", "label": "Local model", "model": "qwen2.5:7b"}]}
+
+
+def test_chat_uses_the_chosen_provider_and_reports_it(two_models):
+    c, cloud, local = two_models
+    default = c.post("/ai/chat", json={"question": "q1"}, headers=auth()).json()
+    chosen = c.post("/ai/chat", json={"question": "q2", "provider": "local"}, headers=auth()).json()
+    assert (default["answer"], default["provider"], default["model"]) == ("cloud", "groq", "openai/gpt-oss-120b")
+    assert (chosen["answer"], chosen["provider"], chosen["model"]) == ("local", "local", "qwen2.5:7b")
+    assert len(cloud.calls) == 1 and len(local.calls) == 1
+    assert local.calls[0]["model"] == "qwen2.5:7b" and "max_tokens" in local.calls[0]
+
+
+def test_answer_cache_is_per_provider(two_models):
+    c, cloud, local = two_models
+    a = c.post("/ai/chat", json={"question": "same"}, headers=auth()).json()
+    b = c.post("/ai/chat", json={"question": "same", "provider": "local"}, headers=auth()).json()
+    again = c.post("/ai/chat", json={"question": "same", "provider": "local"}, headers=auth()).json()
+    assert a["answer"] == "cloud" and b["answer"] == "local" and b["cached"] is False
+    assert again["cached"] is True and again["provider"] == "local"
+
+
+@pytest.mark.parametrize("provider,status", [("openai", 400), ("LOCAL", 422), ("x" * 33, 422)])
+def test_unknown_or_malformed_provider_is_refused(two_models, provider, status):
+    c, cloud, local = two_models
+    r = c.post("/ai/chat", json={"question": "q", "provider": provider}, headers=auth())
+    assert r.status_code == status and cloud.calls == [] and local.calls == []
+    if status == 400:
+        assert "not available" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("error,status", [
+    (openai.APIConnectionError(request=httpx.Request("POST", "http://localhost:11434/v1")), 503),
+    (openai.APITimeoutError(request=httpx.Request("POST", "http://localhost:11434/v1")), 503),
+    (openai.RateLimitError("busy", response=httpx.Response(429, request=httpx.Request("POST", "http://x")),
+                           body=None), 503),
+    (openai.NotFoundError("model not found", response=httpx.Response(404, request=httpx.Request("POST", "http://x")),
+                          body=None), 502),
+])
+def test_local_model_errors_map_to_status_codes(client_factory, error, status):
+    c, *_ = client_factory(script=[error])
+    r = c.post("/ai/chat", json={"question": "q"}, headers=auth())
+    assert r.status_code == status
+    if isinstance(error, openai.APIConnectionError):
+        assert "not reachable" in r.json()["detail"]

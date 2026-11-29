@@ -41,7 +41,11 @@ export interface AnalyticsReport {
 export interface ChatTurn { role: 'user' | 'assistant'; content: string }
 export interface ChatResponse {
   answer: string; sql: string[]; columns: string[]; rows: unknown[][]; cached: boolean; latency_ms: number;
+  /** Which LLM answered: "groq" (cloud) or "local" (a model on your own machine), and its model name. */
+  provider?: string; model?: string;
 }
+export interface AiProvider { name: string; label: string; model: string }
+export interface AiProviders { default: string | null; providers: AiProvider[] }
 
 let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn; };
@@ -341,8 +345,10 @@ export const api = {
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
   stats: () => request<DashboardStats>('/api/dashboard/stats'),
   analytics: (days: AnalyticsRange) => request<AnalyticsReport>(`/api/analytics?days=${days}`),
-  chat: (question: string, history: ChatTurn[]) =>
-    request<ChatResponse>('/api/ai/chat', { method: 'POST', body: json({ question, history }) }),
+  /** `provider` = one of aiProviders().providers[].name; omitted = the server's default model. */
+  chat: (question: string, history: ChatTurn[], provider?: string) =>
+    request<ChatResponse>('/api/ai/chat', { method: 'POST', body: json({ question, history, provider }) }),
+  aiProviders: () => request<AiProviders>('/api/ai/providers'),
 
   myPermissions: () => request<MyPermissions>('/api/me/permissions'),
 

@@ -45,12 +45,17 @@ label { display: grid; gap: .3rem; font-size: .9rem; color: var(--muted); }
 .stat strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 
 .chat h2 { margin-top: 0; }
+.chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.chat-head h2 { margin-bottom: 0; }
+.chat-model { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--muted); }
+.chat-model select { max-width: 100%; }
 .messages { display: grid; gap: .75rem; max-height: 60vh; overflow-y: auto; padding-bottom: .5rem; }
 .msg { padding: .75rem 1rem; border-radius: 10px; max-width: 90%; }
 .msg p { margin: 0; white-space: pre-wrap; }
 .msg.user { background: var(--accent); color: #fff; justify-self: end; }
 .msg.assistant { background: var(--accent-weak); }
 .msg.error { background: #fdecea; color: var(--danger); }
+.msg p.msg-meta { margin-top: .35rem; font-size: .75rem; color: var(--muted); white-space: normal; }
 .msg pre { background: #0f172a; color: #e2e8f0; padding: .75rem; border-radius: 8px; overflow-x: auto; font-size: .8rem; }
 .suggestions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chip { background: var(--accent-weak); color: var(--accent); border-radius: 999px; font-size: .85rem; }

@@ -43,10 +43,23 @@ class Settings(BaseSettings):
     jwt_issuer: str = "erp-api"
     jwt_audience: str = "erp-clients"
 
-    groq_api_key: str = ""
+    # LLM providers (app/llm.py). A provider is offered only when it is configured; the chat UI lets each
+    # user pick one per question, and LLM_PROVIDER is the default when the client doesn't choose.
+    llm_provider: str = "groq"             # groq | local
+    groq_api_key: str = ""                 # empty = Groq off
     groq_model: str = "openai/gpt-oss-120b"
     llm_max_tokens: int = 4096             # incl. reasoning tokens on reasoning models
     llm_max_concurrency: int = 64          # per pod; protects Groq rate limits
+
+    # Local model behind an OpenAI-compatible server on your own machine, e.g. Ollama
+    # (http://localhost:11434/v1), LM Studio (http://localhost:1234/v1), llama.cpp server, vLLM.
+    # Empty = local off. From a Docker container use http://host.docker.internal:11434/v1.
+    local_llm_base_url: str = ""
+    local_llm_model: str = "qwen2.5:7b"    # must support tool calling (ollama pull qwen2.5:7b)
+    local_llm_api_key: str = "local"       # Ollama ignores it; LM Studio / vLLM may want one
+    local_llm_max_tokens: int = 2048
+    local_llm_max_concurrency: int = 2     # a local GPU/CPU runs one or two generations at a time
+    local_llm_timeout_seconds: int = 300   # CPU inference is slow; per LLM call
     agent_max_steps: int = 5               # max tool-use round trips per question
 
     max_result_rows: int = 500             # rows returned to the UI
@@ -86,8 +99,13 @@ class Settings(BaseSettings):
         problems = []
         if self.jwt_secret.startswith("change-me"):
             problems.append("JWT_SECRET is the placeholder")
-        if not self.groq_api_key:
+        provider = self.llm_provider.lower()
+        if provider not in ("groq", "local"):
+            problems.append(f"LLM_PROVIDER must be groq or local, not {self.llm_provider!r}")
+        if provider == "groq" and not self.groq_api_key:
             problems.append("GROQ_API_KEY is empty")
+        if provider == "local" and not self.local_llm_base_url:
+            problems.append("LOCAL_LLM_BASE_URL is empty")
         if "ai_readonly_dev" in self.database_url:
             problems.append("DATABASE_URL uses the dev AI password")
         if problems:

@@ -1,5 +1,8 @@
 """
-LLM tool-calling agent (Groq, OpenAI-compatible chat API): natural language -> SQL -> rows -> answer.
+LLM tool-calling agent (OpenAI-compatible chat API): natural language -> SQL -> rows -> answer.
+
+The same loop drives every provider (see llm.py): Groq in the cloud, or a model running on your own
+machine behind an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM).
 
 The model is given one tool, `run_sql`. It may call it several times (e.g. to fix a
 column name after an error) up to `max_steps`. Every SQL string passes the
@@ -11,11 +14,14 @@ import decimal
 import json
 import logging
 import time
+import re
 import uuid
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import groq
+import openai
 
 from .db import QueryError, QueryResult, SqlExecutor
 from .schema import SCHEMA_DESCRIPTION
@@ -84,17 +90,56 @@ def to_jsonable(rows: list[list[Any]]) -> list[list[Any]]:
 
 
 def _is_malformed_tool_call(e: Exception) -> bool:
-    """Groq returns 400 `tool_use_failed` when the model emits an unparsable tool call; worth a retry."""
-    return isinstance(e, groq.BadRequestError) and "tool_use_failed" in str(e)
+    """The model emitted an unparsable tool call; worth a retry.
+
+    Groq answers 400 `tool_use_failed`; Ollama answers 500 "error parsing tool call".
+    """
+    if isinstance(e, (groq.BadRequestError, openai.BadRequestError)) and "tool_use_failed" in str(e):
+        return True
+    return isinstance(e, (groq.APIStatusError, openai.APIStatusError)) and "parsing tool call" in str(e)
+
+
+_THINK = re.compile(r"<think>.*?(</think>|$)", re.S | re.I)
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.I)
+
+
+def _clean_answer(text: str | None) -> str:
+    """Local reasoning models (qwen3, deepseek-r1) put their chain of thought in <think>...</think>."""
+    return _THINK.sub("", text or "").strip()
+
+
+def _tool_call_from_text(text: str | None) -> Any | None:
+    """Small local models sometimes write the tool call as JSON text instead of a real tool call:
+    {"name": "run_sql", "arguments": {"sql": "SELECT ..."}}. Returns it as a tool call, or None."""
+    body = _FENCE.sub("", _clean_answer(text))
+    if not body.startswith("{"):
+        return None
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict) or data.get("name") != "run_sql":
+        return None
+    args = data.get("arguments", data.get("parameters"))
+    if not isinstance(args, dict) or not isinstance(args.get("sql"), str):
+        return None
+    fn = SimpleNamespace(name="run_sql", arguments=json.dumps({"sql": args["sql"]}))
+    return SimpleNamespace(id=f"call_{uuid.uuid4().hex[:12]}", type="function", function=fn)
 
 
 class NL2SQLAgent:
+    """One provider + model. `token_param`: Groq takes `max_completion_tokens`, most local servers only
+    understand the older `max_tokens`. `text_tool_calls`: also accept a tool call written as JSON text."""
+
     def __init__(self, client: Any, executor: SqlExecutor, *, model: str, max_tokens: int = 4096,
                  max_steps: int = 5, max_rows: int = 500, rows_to_model: int = 50,
-                 concurrency: int = 64):
+                 concurrency: int = 64, token_param: str = "max_completion_tokens",
+                 text_tool_calls: bool = False):
         self._client = client
         self._exec = executor
         self._model = model
+        self._token_param = token_param
+        self._text_tool_calls = text_tool_calls
         self._max_tokens = max_tokens
         self._max_steps = max_steps
         self._max_rows = max_rows
@@ -107,11 +152,15 @@ class NL2SQLAgent:
             # prompt caching (on supported models) can reuse it across requests.
             return await self._client.chat.completions.create(
                 model=self._model,
-                max_completion_tokens=self._max_tokens,  # includes reasoning tokens on reasoning models
                 messages=messages,
                 tools=[RUN_SQL_TOOL],
                 tool_choice="auto",
+                **{self._token_param: self._max_tokens},  # includes reasoning tokens on reasoning models
             )
+
+    @property
+    def model(self) -> str:
+        return self._model
 
     async def _run_tool(self, sql: str, org_id: uuid.UUID, allowed_tables: frozenset[str] | None = None,
                         ) -> tuple[str, bool, str | None, QueryResult | None]:
@@ -153,22 +202,24 @@ class NL2SQLAgent:
             out.steps = step
             try:
                 resp = await self._call_llm(messages)
-            except groq.BadRequestError as e:
+            except (groq.APIStatusError, openai.APIStatusError) as e:
                 if _is_malformed_tool_call(e) and step < self._max_steps:
                     log.warning("Model produced a malformed tool call; retrying (step %d)", step)
                     continue
                 raise
             msg = resp.choices[0].message
-            tool_calls = list(msg.tool_calls or [])
+            content, tool_calls = msg.content, list(msg.tool_calls or [])
+            if not tool_calls and self._text_tool_calls and (tc := _tool_call_from_text(content)):
+                content, tool_calls = "", [tc]
 
             if not tool_calls:
-                out.answer = (msg.content or "").strip()
+                out.answer = _clean_answer(content)
                 break
 
             # Echo the assistant turn (content + tool calls only; reasoning text is not sent back)
             messages.append({
                 "role": "assistant",
-                "content": msg.content or "",
+                "content": _clean_answer(content),
                 "tool_calls": [
                     {"id": tc.id, "type": "function",
                      "function": {"name": tc.function.name, "arguments": tc.function.arguments}}
