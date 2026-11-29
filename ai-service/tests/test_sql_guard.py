@@ -40,6 +40,7 @@ def test_valid_selects_pass_and_get_wrapped_with_limit(sql):
     ("WITH d AS (DELETE FROM orders RETURNING *) SELECT * FROM d", "Forbidden operation"),
     ("", "Empty"),
     ("this is not sql", ""),
+    ("SELECT name FROM products WHERE name ILIKE 'brass ORDER BY unit_price", "Could not parse"),  # TokenError
 ])
 def test_dangerous_or_invalid_sql_is_rejected(sql, reason):
     with pytest.raises(SqlRejected) as e:

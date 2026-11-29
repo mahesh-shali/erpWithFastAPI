@@ -72,7 +72,7 @@ def validate_sql(sql: str, max_rows: int = 500, allowed_tables: frozenset[str] |
 
     try:
         statements = [s for s in sqlglot.parse(cleaned, read="postgres") if s is not None]
-    except sqlglot.errors.ParseError as e:
+    except sqlglot.errors.SqlglotError as e:  # ParseError, and TokenError (e.g. an unclosed quote)
         raise SqlRejected(f"Could not parse SQL: {str(e).splitlines()[0]}") from e
 
     if len(statements) != 1:
