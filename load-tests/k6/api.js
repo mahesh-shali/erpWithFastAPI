@@ -4,6 +4,19 @@
 // For million-user scale, run distributed (k6 Cloud / k6-operator on k8s) against staging.
 import http from 'k6/http';
 import { check, sleep } from 'k6';
+import { Counter } from 'k6/metrics';
+
+// Failed requests by endpoint and status, so a failing run says why (429 = rate limit, 503 from nginx's
+// limit_req, 5xx = the API) instead of only "http_req_failed crossed".
+const failures = new Counter('failed_requests');
+let logged = 0;   // per VU: the first few failures are printed, not hundreds
+function expectOk(res, endpoint) {
+  const ok = check(res, { [`${endpoint} 200`]: (r) => r.status === 200 });
+  if (!ok) {
+    failures.add(1, { endpoint, status: String(res.status) });
+    if (logged++ < 3) console.warn(`${endpoint}: HTTP ${res.status} ${String(res.body || res.error).slice(0, 160)}`);
+  }
+}
 
 const BASE = __ENV.BASE_URL || 'http://localhost';
 
@@ -35,11 +48,11 @@ export default function ({ token }) {
   const params = (endpoint) => ({ headers: { Authorization: `Bearer ${token}` }, tags: { endpoint } });
 
   const stats = http.get(`${BASE}/api/dashboard/stats`, params('stats'));
-  check(stats, { 'stats 200': (r) => r.status === 200 });
+  expectOk(stats, 'stats');
 
   const page = 1 + Math.floor(Math.random() * 5);
   const products = http.get(`${BASE}/api/products?page=${page}&pageSize=20`, params('products'));
-  check(products, { 'products 200': (r) => r.status === 200 });
+  expectOk(products, 'products');
 
   sleep(1);
 }
