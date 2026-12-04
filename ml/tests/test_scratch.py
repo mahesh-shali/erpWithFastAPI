@@ -368,3 +368,33 @@ def test_pipeline_plan():
     quick = plan("data", erp_only=True, no_db=True, strict=False)
     assert "erp_ml.scratch.pretrain" not in [m for _, (m, *_) in quick]
     assert ("corpus", ["erp_ml.scratch.corpus", "--erp-only"]) in quick
+
+
+def test_fixed_wordings_get_casual_variants_and_names_keep_their_case():
+    import random as _random
+
+    from erp_ml.scratch.data import COMMAND_OPENERS, casual, variants
+
+    rng = _random.Random(1)
+    out = variants("prod_list", "List all items.", {}, 40, rng, 0.0)
+    assert len(out) >= 8 and all(ex["sql"].startswith("SELECT sku, name") for ex in out)
+    starts = tuple(o.lower() for o in COMMAND_OPENERS)
+    assert any(ex["question"].lower().startswith(starts) for ex in out)
+    assert not any(ex["question"].lower().startswith(("quick question", "tell me,")) for ex in out)
+    for _ in range(50):
+        assert "Product 64" in casual("Product 64 price?", rng, lower_first=False)
+
+
+def test_train_on_all_also_trains_the_held_out_wordings():
+    from erp_ml.questions import TEMPLATES
+    from erp_ml.scratch.data import build
+
+    kw = dict(per_wording=4, val_fraction=0.15, synthetic_share=1.0, exclude=set(), seed=13, maths_per_wording=2)
+    real = {"status": ["Paid"], "year": [2026]}
+    _, val, _ = build([], real, **kw)
+    train_all, _, stats = build([], real, **kw, train_on_all=True)
+    held = {ex["template"] for ex in val if ex.get("sql")}
+    trained = {(ex["template"], ex["question"].lower().rstrip("?.! ")) for ex in train_all}
+    assert stats["train_on_all"] and held
+    assert ("si_list", "list the sales invoices") in trained or all(
+        t != "si_list" for t, w in TEMPLATES if w.lower().startswith("list the sales invoices"))

@@ -43,6 +43,9 @@ GOLD: dict[str, Gold] = {
     "cust_payment_terms": Gold("SELECT name, payment_terms_days FROM customers WHERE payment_terms_days > 30 "
                                "ORDER BY payment_terms_days DESC, name",
                                "Customers with payment terms longer than 30 days"),
+    "cust_list": Gold("SELECT name, city, email, phone FROM customers ORDER BY name", "Here are your customers"),
+    "cust_details": Gold("SELECT name, contact_person, email, phone, city, state, payment_terms_days "
+                         "FROM customers WHERE name ILIKE {customer}", "Details of {customer}"),
     # items / products
     "prod_count": Gold("SELECT COUNT(*) AS items FROM products", "Items in the catalog"),
     "prod_category": Gold("SELECT COUNT(*) AS items FROM products WHERE category ILIKE {category}",
@@ -63,6 +66,14 @@ GOLD: dict[str, Gold] = {
     "prod_price": Gold("SELECT name, unit_price FROM products WHERE name ILIKE {product}", "Price of {product}"),
     "prod_inactive": Gold("SELECT sku, name, category FROM products WHERE NOT is_active ORDER BY name",
                           "Inactive items"),
+    "prod_list": Gold("SELECT sku, name, category, unit_price, stock_quantity FROM products ORDER BY name",
+                      "Here are your items"),
+    "prod_list_category": Gold("SELECT sku, name, unit_price, stock_quantity FROM products "
+                               "WHERE category ILIKE {category} ORDER BY name", "Items in the {category} category"),
+    "prod_categories": Gold("SELECT category, COUNT(*) AS items FROM products GROUP BY category "
+                            "ORDER BY items DESC, category", "Your item categories"),
+    "prod_stock": Gold("SELECT name, stock_quantity FROM products WHERE name ILIKE {product}",
+                       "Stock of {product}"),
     # orders
     "ord_revenue": Gold("SELECT COALESCE(SUM(total_amount), 0) AS revenue FROM orders "
                         "WHERE status <> 'Cancelled'", "Total revenue (excluding cancelled orders)"),
@@ -96,6 +107,9 @@ GOLD: dict[str, Gold] = {
     "ord_recent": Gold("SELECT c.name AS customer, o.status, o.total_amount, o.ordered_at::date AS ordered_on "
                        "FROM orders o JOIN customers c ON c.id = o.customer_id ORDER BY o.ordered_at DESC LIMIT {n}",
                        "The {n} most recent orders"),
+    "ord_list_customer": Gold("SELECT o.ordered_at::date AS ordered_on, o.status, o.total_amount FROM orders o "
+                              "JOIN customers c ON c.id = o.customer_id WHERE c.name ILIKE {customer} "
+                              "ORDER BY o.ordered_at DESC", "Orders from {customer}"),
     # order lines
     "oi_top_qty": Gold("SELECT p.name, SUM(oi.quantity) AS units_sold FROM order_items oi "
                        "JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id "
@@ -123,6 +137,7 @@ GOLD: dict[str, Gold] = {
                              "ORDER BY full_name", "Users who have never signed in"),
     "usr_admins": Gold("SELECT full_name, email, role FROM org_users WHERE role IN ('SuperAdmin', 'Admin') "
                        "ORDER BY full_name", "Admins"),
+    "usr_list": Gold("SELECT full_name, email, role FROM org_users ORDER BY full_name", "Here are your users"),
     # customer P.O.s
     "po_open": Gold("SELECT COUNT(*) AS open_pos FROM customer_pos WHERE status = 'Confirmed'",
                     "Open (confirmed) customer P.O.s"),
@@ -142,6 +157,9 @@ GOLD: dict[str, Gold] = {
                    "JOIN customers c ON c.id = po.customer_id "
                    "WHERE po.status = 'Confirmed' AND po.delivery_date < CURRENT_DATE ORDER BY po.delivery_date",
                    "Confirmed customer P.O.s past their delivery date"),
+    "po_list": Gold("SELECT po.number, c.name AS customer, po.po_date, po.status, po.grand_total "
+                    "FROM customer_pos po JOIN customers c ON c.id = po.customer_id "
+                    "ORDER BY po.po_date DESC, po.number DESC", "Here are your customer P.O.s"),
     # work orders
     "wo_count": Gold("SELECT COUNT(*) AS completed_work_orders FROM work_orders WHERE status = 'Submitted'",
                      "Completed work orders"),
@@ -156,6 +174,9 @@ GOLD: dict[str, Gold] = {
                          "Raw materials consumed most in production"),
     "wo_for_stock": Gold("SELECT COUNT(*) AS work_orders_for_stock FROM work_orders "
                          "WHERE customer_po_id IS NULL AND status <> 'Cancelled'", "Work orders made for stock"),
+    "wo_list": Gold("SELECT w.number, p.name AS item, w.quantity, w.status, w.posting_date "
+                    "FROM work_orders w JOIN products p ON p.id = w.product_id "
+                    "ORDER BY w.posting_date DESC, w.number DESC", "Here are your work orders"),
     # sales invoices (only Submitted ones count)
     "si_total": Gold("SELECT COALESCE(SUM(grand_total), 0) AS invoiced_sales FROM sales_invoices "
                      "WHERE status = 'Submitted'", "Total invoiced sales"),
@@ -177,6 +198,9 @@ GOLD: dict[str, Gold] = {
     "si_state": Gold("SELECT billing_state, SUM(grand_total) AS invoiced_sales FROM sales_invoices "
                      "WHERE status = 'Submitted' GROUP BY billing_state ORDER BY invoiced_sales DESC",
                      "Invoiced sales per billing state"),
+    "si_list": Gold("SELECT si.number, c.name AS customer, si.invoice_date, si.status, si.grand_total "
+                    "FROM sales_invoices si JOIN customers c ON c.id = si.customer_id "
+                    "ORDER BY si.invoice_date DESC, si.number DESC", "Here are your sales invoices"),
 }
 
 # Questions the assistant answers without SQL (the system prompt says so); the exact reply to learn.

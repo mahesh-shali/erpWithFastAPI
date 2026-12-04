@@ -72,7 +72,7 @@ python -m erp_ml.pipeline --from train --publish <hf-user>/erp-sql   # ... and s
 Or step by step:
 
 ```bash
-# 1. ~220 questions on the demo data (57 templates, ~85 wordings x up to 10 sampled values), + up to 2 rewordings
+# 1. questions on the demo data (68 templates, ~170 wordings x up to 10 sampled values), + up to 2 rewordings
 #    each by your local model (those that change a name, add a number or switch language are dropped) -> ~570
 python -m erp_ml.questions --per-template 10 --paraphrases 2
 
@@ -238,7 +238,11 @@ alone, so earlier turns can't derail a data question (they did, before the histo
 small talk on unseen wordings was 36 of 78; with "product of" and "cubed" held out, maths on unseen wordings was
 40 of 73. So the served model trains on *every* `CHAT` and maths wording (`data --holdout-chat` / `--holdout-maths`
 measure unseen ones instead). A new greeting, maths phrasing or data wording = one more string in `CHAT`,
-`maths.TEMPLATES` or `EXTRA_WORDINGS`, then `--from train` (10 minutes).
+`maths.TEMPLATES` or `EXTRA_WORDINGS`, then `--from train` (10 minutes). Every data question is also trained
+in everyday chat form (`casual` in `scratch/data.py`: "can you list the items please", "hey, invoice list?"), so
+the polite or casual words around a request don't push it to "I'm not sure". Validation holds out some data
+wordings; once the score is good, retrain the model you serve on all of them: `python -m erp_ml.scratch.data
+--train-on-all`, then `--from train` (its validation score is then optimistic).
 
 Knobs: `pretrain --steps` (27,000 used: ~440M tokens), `--d 512 --layers 8` (bigger, slower), `--mix`;
 `train --replay` (English kept during fine-tuning); `data --per-wording`, `--maths-per-wording`, `--synthetic-share`;
