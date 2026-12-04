@@ -230,13 +230,41 @@ def make_example(tid: str, question: str, params: dict[str, Any]) -> dict:
             "sql": render_sql(tid, params), "intro": intro_text(tid, params)}
 
 
+# How people wrap a request in a chat box: "can you list the items", "which items are low, thanks".
+# A command takes "can you ..."; a question doesn't ("could you which products ..." is not English).
+COMMAND_OPENERS = ["can you ", "could you ", "please ", "pls ", "hey, can you ", "I need you to "]
+QUESTION_OPENERS = ["hey, ", "hi, ", "quick question: ", "tell me, ", "ok, "]
+SHORT_OPENERS = ["hey, ", "hi, ", "ok, "]   # before a bare phrase: "hey, customer list"
+CLOSERS = [" please", " for me", ", thanks", " pls", " from the database", " in the system", " right now"]
+_COMMAND = re.compile(r"^(list|show|give|display|count|break|tell|get|find|send)\b", re.I)
+_QUESTION = re.compile(r"^(what|which|who|whom|how|when|where|why|is|are|do|does|did|has|have)\b", re.I)
+_ALREADY = re.compile(r"^(can|could|would|please|pls|hey|hi|hello|ok|i want|i need|tell me)\b", re.I)
+
+
+def casual(question: str, rng: random.Random, lower_first: bool = True) -> str:
+    """The same request in everyday chat form; the words that carry the meaning are unchanged (a name at the
+    start keeps its capital: the SQL copies it as typed)."""
+    q = question.rstrip("?.! ")
+    if rng.random() < 0.6 and not _ALREADY.match(q):
+        opener = rng.choice(COMMAND_OPENERS if _COMMAND.match(q) else
+                            QUESTION_OPENERS if _QUESTION.match(q) else SHORT_OPENERS)
+        q = opener + (q[:1].lower() + q[1:] if lower_first else q)
+    if rng.random() < 0.5:
+        closer = rng.choice(CLOSERS)
+        if not any(c.strip(" ,") in q.lower() for c in (closer, "database", "system")) or closer in (
+                " please", ", thanks", " pls"):
+            q += closer
+    return q + rng.choice(["", "?", "?", "."])
+
+
 def variants(tid: str, wording: str, real: dict[str, list[Any]], n: int, rng: random.Random,
-             synthetic_share: float, relative_share: float = 0.35) -> list[dict]:
-    """Up to `n` distinct questions from one wording, some lower-cased or without the final '?'."""
+             synthetic_share: float, relative_share: float = 0.35, fixed: int = 12) -> list[dict]:
+    """Up to `n` distinct questions from one wording (`fixed` for a wording without placeholders), some
+    lower-cased, without the final '?', or wrapped in everyday chat ("can you ... please")."""
     names = placeholders(wording)
     out, seen = [], set()
-    for _ in range(n * 4 if names else 8):
-        if len(out) >= (n if names else 3):
+    for _ in range(n * 4 if names else fixed * 4):
+        if len(out) >= (n if names else fixed):
             break
         try:
             params = {k: pick(k, real, rng, synthetic_share) for k in dict.fromkeys(names) if k != "year"}
@@ -255,6 +283,8 @@ def variants(tid: str, wording: str, real: dict[str, list[Any]], n: int, rng: ra
             ex["question"] = ex["question"].lower()
         elif r < 0.3:
             ex["question"] = ex["question"].rstrip("?.! ")
+        elif r < (0.75 if not names else 0.5):
+            ex["question"] = casual(ex["question"], rng, lower_first=not wording.startswith("{"))
         key = norm_question(ex["question"])
         if key not in seen:
             seen.add(key)
@@ -280,7 +310,8 @@ def split_wordings(items: list[tuple[str, str]], val_fraction: float, rng: rando
 
 def build(questions: list[dict], real: dict[str, list[Any]], *, per_wording: int, val_fraction: float,
           synthetic_share: float, exclude: set[str], seed: int, holdout_chat: bool = False,
-          maths_per_wording: int = 60, holdout_maths: bool = False) -> tuple[list[dict], list[dict], dict]:
+          maths_per_wording: int = 60, holdout_maths: bool = False,
+          train_on_all: bool = False) -> tuple[list[dict], list[dict], dict]:
     rng = random.Random(seed)
     items = [w for w in wordings(questions) if w[0] not in exclude]
     train_w, val_w = split_wordings(items, val_fraction, rng)
@@ -289,6 +320,9 @@ def build(questions: list[dict], real: dict[str, list[Any]], *, per_wording: int
     val = [ex for tid, w in val_w for ex in variants(tid, w, real, max(2, per_wording // 8), rng, synthetic_share)
            if norm_question(ex["question"]) not in seen]
     ot_train, ot_val = off_topic(max(val_fraction, 0.2) if val_fraction else 0.0, rng)
+    if train_on_all:  # the model to serve: it also learns the held-out wordings (val then only tracks progress)
+        train += [ex for tid, w in val_w for ex in variants(tid, w, real, per_wording, rng, synthetic_share)]
+        ot_train = ot_train + ot_val
     # Small talk: by default every wording is trained on (a from-scratch model can't guess an unseen word like
     # "yo"); holdout_chat measures how it does on wordings it never saw instead.
     chat_train, chat_val = chat(max(val_fraction, 0.2) if val_fraction and holdout_chat else 0.0, rng)
@@ -300,7 +334,7 @@ def build(questions: list[dict], real: dict[str, list[Any]], *, per_wording: int
     rng.shuffle(train)
     stats = {"wordings": len(items), "train_wordings": len(train_w), "val_wordings": len(val_w),
              "templates": len({t for t, _ in items}), "train": len(train), "val": len(val),
-             "excluded_templates": sorted(exclude)}
+             "excluded_templates": sorted(exclude), "train_on_all": train_on_all}
     return train, val, stats
 
 
@@ -346,6 +380,9 @@ async def main() -> None:
     ap.add_argument("--no-db", action="store_true", help="take real values from data/questions.jsonl instead")
     ap.add_argument("--holdout-chat", action="store_true",
                     help="hold out some small-talk wordings to measure them (the served model then lacks them)")
+    ap.add_argument("--train-on-all", action="store_true",
+                    help="also train on the held-out wordings: for the model you serve (its val score is then "
+                         "optimistic, so measure without this flag first)")
     ap.add_argument("--seed", type=int, default=13)
     args = ap.parse_args()
 
@@ -366,7 +403,7 @@ async def main() -> None:
     train, val, stats = build(questions, real, per_wording=args.per_wording, val_fraction=args.val_fraction,
                               synthetic_share=args.synthetic_share, exclude=exclude, seed=args.seed,
                               holdout_chat=args.holdout_chat, maths_per_wording=args.maths_per_wording,
-                              holdout_maths=args.holdout_maths)
+                              holdout_maths=args.holdout_maths, train_on_all=args.train_on_all)
     SCRATCH_DATA.mkdir(parents=True, exist_ok=True)
     write_jsonl(TRAIN_PATH, train)
     write_jsonl(VAL_PATH, val)
