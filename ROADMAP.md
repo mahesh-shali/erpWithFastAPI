@@ -135,7 +135,10 @@ Status: ✅ done · 🟡 partly done · ⬜ not started · ⏸ deliberately defe
   `ExposeCreditNotesAndStoreCreditNotesToAi`, 13 more), then delivery challans and proforma invoices (migration
   `ExposeDeliveryChallansAndProformasToAi`, 11 more). Still not exposed: subcontract challans, quotations, CRM. The retrained model was published on 2026-12-11 (gate 99.9% execution accuracy) to the private HF repo, commit
   `70ae99675af153e30cf83a81198816b76e7eebe5` (`660d7a2…` is the first upload of 2026-11-29, `041d225…` the one of
-  2026-12-04); production serves it once that `MODEL_URL` is set on `erpwithfastapi-tiny`.
+  2026-12-04). Same day, erp-tiny moved to rotary position embeddings + RMSNorm (17.3M parameters; pretraining at batch 16 ×
+  accumulation 2 to fit 6 GB) and was retrained: exact SQL 99.7%, execution 99.9%, maths 109/109 (was 99), off-topic 40/40,
+  with history 591/594; published as HF commit `cc237bf0b679496bed3587ca2769701be36e502b`. **Render must build the new
+  code before that `MODEL_URL` is set** (the old `Config` refuses the new checkpoint); `70ae996…` is the rollback.
 - **Next:** Factors, Grouping, Item Price Update, once the user says what Factors and Grouping mean (and whether Item
   Price Update = bulk update of price / standard cost).
 

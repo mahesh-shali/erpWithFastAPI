@@ -50,7 +50,7 @@ class ScratchModel:
             raise SystemExit(f"No trained model at {checkpoint}: run `python -m erp_ml.scratch` first.")
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         ckpt = torch.load(checkpoint, map_location=self.device, weights_only=True)
-        self.model = TinyGPT(Config(**ckpt["config"])).to(self.device).eval()
+        self.model = TinyGPT(Config.from_dict(ckpt["config"])).to(self.device).eval()
         self.model.load_state_dict(ckpt["state_dict"])
         self.codec = Codec.load(tokenizer)
 
