@@ -115,12 +115,30 @@ public record UpsertCustomerRequest(
     [MaxLength(500)] string? Address = null, [MaxLength(100)] string? State = null, [MaxLength(20)] string? PostalCode = null,
     [Range(0, 365)] int PaymentTermsDays = 0);
 
+// ---------- Vendors ----------
+public record VendorDto(Guid Id, string Name, string? ContactPerson, string? Email, string? Phone, string? TaxId, string? Pan,
+    string? Address, string? City, string? State, string? PostalCode, string? Country, int PaymentTermsDays,
+    string? BankName, string? BankAccountNo, string? BankIfsc, string? Notes);
+public record UpsertVendorRequest(
+    [Required, MaxLength(200)] string Name,
+    [MaxLength(100)] string? ContactPerson = null, [EmailAddress, MaxLength(320)] string? Email = null,
+    [MaxLength(30)] string? Phone = null, [MaxLength(20)] string? TaxId = null,
+    [RegularExpression("^[A-Za-z]{5}[0-9]{4}[A-Za-z]$", ErrorMessage = "PAN must look like ABCDE1234F.")] string? Pan = null,
+    [MaxLength(500)] string? Address = null, [MaxLength(100)] string? City = null, [MaxLength(100)] string? State = null,
+    [MaxLength(20)] string? PostalCode = null, [MaxLength(100)] string? Country = null,
+    [Range(0, 365)] int PaymentTermsDays = 0,
+    [MaxLength(100)] string? BankName = null,
+    [RegularExpression("^[0-9A-Za-z]{6,34}$", ErrorMessage = "Account number must be 6 to 34 letters or digits.")] string? BankAccountNo = null,
+    [RegularExpression("^[A-Za-z]{4}0[A-Za-z0-9]{6}$", ErrorMessage = "IFSC must look like HDFC0001234.")] string? BankIfsc = null,
+    [MaxLength(1000)] string? Notes = null);
+
 // ---------- Products ----------
 /// <summary>An item (page key "products"). UnitPrice is the sales price.</summary>
 public record ProductDto(Guid Id, string Sku, string Name, string? Category, decimal UnitPrice, int StockQuantity,
     Guid? UomId = null, string? Uom = null,
     string ItemType = "Finished Good", string? Description = null, string? HsnCode = null, decimal TaxRate = 0,
-    decimal StandardCost = 0, int ReorderLevel = 0, int LeadTimeDays = 0, string? DrawingNo = null, bool IsActive = true);
+    decimal StandardCost = 0, int ReorderLevel = 0, int LeadTimeDays = 0, string? DrawingNo = null, bool IsActive = true,
+    Guid? MaterialId = null, string? Material = null);
 /// <summary>
 /// StockQuantity: on create, opening stock in the default store; on update, a change is posted there as an adjustment.
 /// ItemType null = Finished Good.
@@ -140,7 +158,8 @@ public record UpsertProductRequest(
     [Range(0, 10_000_000)] int ReorderLevel = 0,
     [Range(0, 3650)] int LeadTimeDays = 0,
     [MaxLength(50)] string? DrawingNo = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    Guid? MaterialId = null);
 
 // ---------- Orders ----------
 public record OrderItemRequest([Required] Guid ProductId, [Range(1, 10_000)] int Quantity);
@@ -174,7 +193,7 @@ public record AnalyticsReport(
 // ---------- Inventory ----------
 public record UomDto(Guid Id, string Code, string Name, bool IsActive);
 public record ItemLookupDto(Guid Id, string Sku, string Name, string? Uom, int StockQuantity, decimal UnitPrice,
-    string ItemType = "Finished Good", decimal TaxRate = 0, string? HsnCode = null);
+    string ItemType = "Finished Good", decimal TaxRate = 0, string? HsnCode = null, decimal StandardCost = 0);
 public record UpsertUomRequest([Required, MaxLength(10)] string Code, [Required, MaxLength(50)] string Name, bool IsActive = true);
 
 public record StoreDto(Guid Id, string Code, string Name, string? Location, bool IsDefault, bool IsActive);

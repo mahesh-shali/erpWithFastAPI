@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { calls, jsonResponse, perm, renderScreen } from '../test/utils';
-import { AssistantPage, CustomersPage, OrdersPage, ProductsPage } from './DataPages';
+import { AssistantPage, CustomersPage, OrdersPage, ProductsPage, VendorsPage } from './DataPages';
 
 const customers = [
   { id: 'c1', name: 'Acme Traders', email: 'acme@x.com', city: 'Pune', country: 'India' },
@@ -160,5 +160,116 @@ describe('Customers and Items: search and pages', () => {
     expect(await screen.findByText('Showing 1–25 of 40 items.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next ›' }));
     await waitFor(() => expect(calls(fetch)).toContain('GET /api/products?page=2&pageSize=25'));
+  });
+});
+
+const vendor = (id: string, name: string, extra: object = {}) => ({
+  id, name, contactPerson: null, email: null, phone: null, taxId: null, pan: null, address: null, city: null, state: null,
+  postalCode: null, country: null, paymentTermsDays: 0, bankName: null, bankAccountNo: null, bankIfsc: null, notes: null, ...extra,
+});
+const vendors = [
+  vendor('v1', 'Steel Mart', { contactPerson: 'Ravi', email: 'sales@steelmart.in', phone: '98200 00000', city: 'Pune',
+    state: 'Maharashtra', taxId: '27AAAAA0000A1Z5', paymentTermsDays: 30 }),
+  vendor('v2', 'Bare Supplier'),
+];
+
+describe('Vendors screen', () => {
+  it('lists vendors with payment terms and a dash for missing fields', async () => {
+    renderScreen(<VendorsPage />, [perm('vendors', 'VR')], [['GET', '/api/vendors*', paged(vendors)]]);
+
+    const table = await screen.findByRole('table', { name: 'Vendors' });
+    const full = (await within(table).findByText('Steel Mart')).closest('tr')!;
+    expect(within(full).getByText('30 days')).toBeInTheDocument();
+    const bare = within(table).getByText('Bare Supplier').closest('tr')!;
+    expect(within(bare).getAllByText('—')).toHaveLength(6); // contact, email, phone, city, state, GSTIN
+    expect(within(bare).getByText('Immediate')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–2 of 2 vendors.')).toBeInTheDocument();
+  });
+
+  it('read-only users get no Add, Edit or Delete buttons', async () => {
+    renderScreen(<VendorsPage />, [perm('vendors', 'VR')], [['GET', '/api/vendors*', paged(vendors)]]);
+    await screen.findByText('Steel Mart');
+    for (const name of ['Add vendor', 'Edit', 'Delete']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+  });
+
+  it('adds a vendor with tax and bank details, then searches for it', async () => {
+    let posted: Record<string, unknown> | null = null;
+    const { fetch } = renderScreen(<VendorsPage />, [perm('vendors', 'VRW')], [
+      ['GET', '/api/vendors?page=1&pageSize=25', paged([])],
+      ['GET', '/api/vendors?page=1&pageSize=25&search=Zeta+Castings', paged([vendor('z', 'Zeta Castings')])],
+      ['POST', '/api/vendors', (b: unknown) => { posted = b as Record<string, unknown>; return { id: 'z', ...posted }; }],
+    ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add vendor' }));
+    const form = screen.getByRole('form', { name: 'Add vendor' });
+    await userEvent.type(within(form).getByLabelText('Name'), 'Zeta Castings');
+    await userEvent.type(within(form).getByLabelText('PAN'), 'ABCDE1234F');
+    await userEvent.type(within(form).getByLabelText('Bank name'), 'HDFC Bank');
+    await userEvent.type(within(form).getByLabelText('Account number'), '50100123456789');
+    await userEvent.type(within(form).getByLabelText('IFSC'), 'HDFC0001234');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('cell', { name: 'Zeta Castings' })).toBeInTheDocument();
+    expect(posted).toMatchObject({
+      name: 'Zeta Castings', pan: 'ABCDE1234F', bankName: 'HDFC Bank', bankAccountNo: '50100123456789', bankIfsc: 'HDFC0001234',
+      paymentTermsDays: 30, country: 'India', email: null, notes: null,
+    });
+    expect(calls(fetch)).toContain('GET /api/vendors?page=1&pageSize=25&search=Zeta+Castings');
+  });
+
+  it('edits a vendor with PUT and keeps the other fields', async () => {
+    let put: Record<string, unknown> | null = null;
+    renderScreen(<VendorsPage />, [perm('vendors', 'VRWU')], [
+      ['GET', '/api/vendors*', paged(vendors)],
+      ['PUT', '/api/vendors/v1', (b: unknown) => { put = b as Record<string, unknown>; return { id: 'v1', ...put }; }],
+    ]);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Edit' }))[0]);
+    const form = screen.getByRole('form', { name: 'Edit vendor' });
+    const phone = within(form).getByLabelText('Phone');
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '020 1234 5678');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit vendor' })).not.toBeInTheDocument());
+    expect(put).toMatchObject({ name: 'Steel Mart', phone: '020 1234 5678', taxId: '27AAAAA0000A1Z5', paymentTermsDays: 30 });
+  });
+
+  it('shows the server validation error and keeps the form open', async () => {
+    renderScreen(<VendorsPage />, [perm('vendors', 'VRW')], [
+      ['GET', '/api/vendors*', paged([])],
+      ['POST', '/api/vendors', jsonResponse({ title: 'One or more validation errors occurred.' }, 400)],
+    ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add vendor' }));
+    await userEvent.type(within(screen.getByRole('form', { name: 'Add vendor' })).getByLabelText('Name'), 'X');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('validation errors');
+    expect(screen.getByRole('form', { name: 'Add vendor' })).toBeInTheDocument();
+  });
+
+  it('deletes after confirmation and reloads the list', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    let list = vendors;
+    const { fetch } = renderScreen(<VendorsPage />, [perm('vendors', 'VRWUD')], [
+      ['GET', '/api/vendors*', () => paged(list)],
+      ['DELETE', '/api/vendors/v1', () => { list = vendors.slice(1); return undefined; }],
+    ]);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Delete' }))[0]);
+    await waitFor(() => expect(screen.queryByText('Steel Mart')).not.toBeInTheDocument());
+    expect(calls(fetch)).toContain('DELETE /api/vendors/v1');
+  });
+
+  it('searches on the server', async () => {
+    const { fetch } = renderScreen(<VendorsPage />, [perm('vendors', 'VR')], [
+      ['GET', '/api/vendors?page=1&pageSize=25', paged(vendors)],
+      ['GET', '/api/vendors?page=1&pageSize=25&search=Pune', paged([vendors[0]])],
+    ]);
+    await screen.findByText('Bare Supplier');
+    await userEvent.type(screen.getByRole('searchbox'), 'Pune');
+    await waitFor(() => expect(calls(fetch)).toContain('GET /api/vendors?page=1&pageSize=25&search=Pune'));
+    await waitFor(() => expect(screen.queryByText('Bare Supplier')).not.toBeInTheDocument());
+  });
+
+  it('shows the load error', async () => {
+    renderScreen(<VendorsPage />, [perm('vendors', 'VR')], [['GET', '/api/vendors*', jsonResponse({ title: 'Forbidden' }, 403)]]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Forbidden');
   });
 });

@@ -37,6 +37,8 @@ public static class DefaultPermissions
         G(103, 1, "master-vendors", "Vendors", 30),
         G(104, 1, "master-products", "Products", 40),
         G(106, 1, "master-inventory-setup", "Inventory", 45),
+        G(107, 1, "master-general", "General", 47),
+        G(108, 1, "master-engineering", "Engineering", 46),
         G(105, 1, "master-settings", "Settings", 50),
         G(201, 2, "inventory-stock-position", "Stock Position", 10),
         G(202, 2, "inventory-stock-addition", "Stock Movement", 20),
@@ -49,6 +51,7 @@ public static class DefaultPermissions
         G(403, 4, "purchase-subcontract", "Subcontract", 30),
         G(404, 4, "purchase-goods-receipt", "Goods Receipt", 40),
         G(501, 10, "production-planning", "Production Planning", 10),
+        G(1002, 10, "planning-approvals", "Approvals", 5),
         G(1001, 10, "planning-material", "Material Planning", 20),
         G(502, 5, "production-work-orders", "Work Orders", 20),
         G(503, 5, "production-shop-floor", "Shop Floor", 30),
@@ -91,32 +94,47 @@ public static class DefaultPermissions
         P(7,  PageKeys.MasterUserRights, "User Rights",         "/master/user-rights",        101, 20),
         P(8,  PageKeys.MasterRoleRights, "Role Rights",         "/master/role-rights",        101, 30),
         P(2,  PageKeys.Customers,        "Customers",           "/master/customers",          102, 10),
-        P(10, PageKeys.Vendors,          "Vendors",             "/master/vendors",            103, 10, implemented: false),
+        P(10, PageKeys.Vendors,          "Vendors",             "/master/vendors",            103, 10),
         // Items (key "products") moved from Master > Products to Master > Inventory; group 104 is kept, now empty.
         P(3,  PageKeys.Products,         "Items",               "/master/items",              106, 5),
         P(26, PageKeys.Uom,              "Units of Measure",    "/master/uom",                106, 10),
         P(27, PageKeys.Stores,           "Stores",              "/master/stores",             106, 20),
+        P(65, PageKeys.Categories,       "Categories",          "/master/categories",         106, 30),
+        P(66, PageKeys.HsnCodes,         "HSN / SAC Codes",     "/master/hsn-codes",          106, 40),
+        P(67, PageKeys.Materials,        "Materials",           "/master/materials",          108, 10),
+        P(68, PageKeys.Processes,        "Processes",           "/master/processes",          108, 20),
         P(9,  PageKeys.MasterPages,      "Pages",               "/master/pages",              105, 10),
+        P(62, PageKeys.Currencies,         "Currencies",           "/master/currencies",          107, 20),
+        P(60, PageKeys.Checklists,       "Checklists",          "/master/checklists",         107, 10),
         // Sales & Labour Work
+        P(58, PageKeys.Leads,              "Leads",                "/sales/leads",                301, 1),
+        P(59, PageKeys.Enquiries,          "Customer Enquiries",   "/sales/enquiries",            301, 2),
+        P(57, PageKeys.Quotations,         "Quotations",           "/sales/quotations",           301, 3),
         P(53, PageKeys.CustomerPos,        "Customer P.O.",        "/sales/customer-po",          301, 5),
         P(4,  PageKeys.Orders,             "Sales Orders",         "/sales/orders",               301, 10),
+        P(61, PageKeys.ProformaInvoices,   "Proforma Invoices",    "/sales/proforma-invoices",    302, 5),
         P(13, PageKeys.SalesInvoices,      "Sales Invoices",       "/sales/invoices",             302, 10),
-        P(28, PageKeys.LabourWorkOrders,   "Labour Work Orders",   "/sales/labour-work-orders",   303, 10, implemented: false),
-        P(29, PageKeys.LabourWorkInvoices, "Labour Work Invoices", "/sales/labour-work-invoices", 303, 20, implemented: false),
-        P(30, PageKeys.DeliveryChallans,   "Delivery Challans",    "/sales/delivery-challans",    304, 10, implemented: false),
+        P(63, PageKeys.CreditNotes,        "Credit Notes",         "/sales/credit-notes",         302, 20),
+        P(28, PageKeys.LabourWorkOrders,   "Labour Work Orders",   "/sales/labour-work-orders",   303, 10),
+        P(64, PageKeys.LabourChallans,     "Labour Delivery Challans", "/sales/labour-challans",  303, 15),
+        P(29, PageKeys.LabourWorkInvoices, "Labour Work Invoices", "/sales/labour-work-invoices", 303, 20),
+        P(30, PageKeys.DeliveryChallans,   "Delivery Challans",    "/sales/delivery-challans",    304, 10),
         // Purchase & Subcontract
-        P(14, PageKeys.PurchaseOrders,      "Purchase Orders",      "/purchase/orders",               401, 10, implemented: false),
-        P(15, PageKeys.PurchaseBills,       "Purchase Bills",       "/purchase/bills",                402, 10, implemented: false),
-        P(31, PageKeys.SubcontractOrders,   "Subcontract Orders",   "/purchase/subcontract-orders",   403, 10, implemented: false),
-        P(32, PageKeys.SubcontractChallans, "Subcontract Challans", "/purchase/subcontract-challans", 403, 20, implemented: false),
-        P(33, PageKeys.GoodsReceipts,       "Goods Receipt Notes",  "/purchase/grn",                  404, 10, implemented: false),
+        P(14, PageKeys.PurchaseOrders,      "Purchase Orders",      "/purchase/orders",               401, 10),
+        P(15, PageKeys.PurchaseBills,       "Purchase Bills",       "/purchase/bills",                402, 10),
+        P(56, PageKeys.DebitNotes,          "Debit Notes",          "/purchase/debit-notes",          402, 20),
+        P(31, PageKeys.SubcontractOrders,   "Subcontract Orders",   "/purchase/subcontract-orders",   403, 10),
+        P(32, PageKeys.SubcontractChallans, "Subcontract Challans", "/purchase/subcontract-challans", 403, 20),
+        P(33, PageKeys.GoodsReceipts,       "Goods Receipt Notes",  "/purchase/grn",                  404, 10),
+        P(55, PageKeys.StoreCreditNotes,    "Store Credit Notes",   "/purchase/store-credit-notes",   404, 20),
         // Planning
         P(16, PageKeys.ProductionPlan,   "Production Plan",       "/planning/production-plan", 501,  10, implemented: false),
+        P(54, PageKeys.Authorisation,    "Authorisation",         "/planning/authorisation",   1002, 10),
         P(34, PageKeys.Mrp,              "Material Requirements", "/planning/mrp",             1001, 10, implemented: false),
         // Production
         P(17, PageKeys.WorkOrders,       "Work Orders",         "/production/work-orders",    502, 10),
         P(35, PageKeys.JobCards,         "Job Cards",           "/production/job-cards",      503, 10, implemented: false),
-        P(36, PageKeys.BillOfMaterials,  "Bill of Materials",   "/production/bom",            504, 10, implemented: false),
+        P(36, PageKeys.BillOfMaterials,  "Bill of Materials",   "/production/bom",            504, 10),
         // Inventory
         P(11, PageKeys.StockPosition,    "Stock Position",      "/inventory/stock-position",  201, 10),
         P(52, PageKeys.StockDetails,     "Stock Details",       "/inventory/stock-details",   201, 20),
@@ -127,7 +145,7 @@ public static class DefaultPermissions
         P(37, PageKeys.JournalVouchers,  "Journal Vouchers",    "/accounts/journal-vouchers", 603, 10, implemented: false),
         P(38, PageKeys.Ledger,           "General Ledger",      "/accounts/ledger",           604, 10, implemented: false),
         // Inspection (QC)
-        P(20, PageKeys.IncomingInspection,  "Incoming Inspection",   "/inspection/incoming",   701, 10, implemented: false),
+        P(20, PageKeys.IncomingInspection,  "Incoming Inspection",   "/inspection/incoming",   701, 10),
         P(39, PageKeys.InProcessInspection, "In-Process Inspection", "/inspection/in-process", 703, 10, implemented: false),
         P(21, PageKeys.QualityChecks,       "Quality Checks",        "/inspection/quality",    702, 10, implemented: false),
         P(40, PageKeys.FinalInspection,     "Final Inspection",      "/inspection/final",      704, 10, implemented: false),
@@ -167,9 +185,19 @@ public static class DefaultPermissions
         [PageKeys.StockDetails] = "VR",
         [PageKeys.StockAddition] = "VRWUD",
         [PageKeys.CustomerPos] = "VRWUD",
+        [PageKeys.Quotations] = "VRWUD",
+        [PageKeys.Leads] = "VRWUD",
+        [PageKeys.Enquiries] = "VRWUD",
+        [PageKeys.Checklists] = "VRWUD",
+        [PageKeys.Currencies] = "VRWUD",
+        [PageKeys.Categories] = "VRWUD",
+        [PageKeys.HsnCodes] = "VRWUD",
+        [PageKeys.Materials] = "VRWUD",
+        [PageKeys.Processes] = "VRWUD",
         [PageKeys.Orders] = "VRWUD",
         [PageKeys.SalesInvoices] = "VRWUD",
         [PageKeys.PurchaseOrders] = "VRWUD",
+        [PageKeys.Authorisation] = "VRU", // U = may authorize / reject
         [PageKeys.PurchaseBills] = "VRWUD",
         [PageKeys.ProductionPlan] = "VRWUD",
         [PageKeys.WorkOrders] = "VRWUD",
@@ -185,10 +213,15 @@ public static class DefaultPermissions
         [PageKeys.Stores] = "VRWUD",
         [PageKeys.LabourWorkOrders] = "VRWUD",
         [PageKeys.LabourWorkInvoices] = "VRWUD",
+        [PageKeys.LabourChallans] = "VRWUD",
         [PageKeys.DeliveryChallans] = "VRWUD",
+        [PageKeys.ProformaInvoices] = "VRWUD",
+        [PageKeys.CreditNotes] = "VRWUD",
         [PageKeys.SubcontractOrders] = "VRWUD",
         [PageKeys.SubcontractChallans] = "VRWUD",
         [PageKeys.GoodsReceipts] = "VRWUD",
+        [PageKeys.StoreCreditNotes] = "VRWUD",
+        [PageKeys.DebitNotes] = "VRWUD",
         [PageKeys.Mrp] = "VRWUD",
         [PageKeys.JobCards] = "VRWUD",
         [PageKeys.BillOfMaterials] = "VRWUD",
@@ -210,11 +243,14 @@ public static class DefaultPermissions
 
     /// <summary>
     /// Manager defaults: everything an Admin works with, without deleting and without rights administration.
-    /// Users master is view-only (managers see their colleagues but don't create or change accounts).
+    /// Users master is view-only (managers see their colleagues but don't create or change accounts), and so is
+    /// Authorisation (managers see what waits for approval; approving is for Admins).
     /// </summary>
+    private static readonly HashSet<string> ManagerViewOnlyPages = [PageKeys.MasterUsers, PageKeys.Authorisation];
+
     private static readonly Dictionary<string, string> ManagerRights = AdminRights
         .Where(r => !AdminOnlyPages.Contains(r.Key))
-        .ToDictionary(r => r.Key, r => r.Key == PageKeys.MasterUsers ? "VR" : r.Value.Replace("D", ""));
+        .ToDictionary(r => r.Key, r => ManagerViewOnlyPages.Contains(r.Key) ? "VR" : r.Value.Replace("D", ""));
 
     private static readonly Dictionary<int, Dictionary<string, string>> Matrix = new()
     {
@@ -230,6 +266,16 @@ public static class DefaultPermissions
             [PageKeys.StockPosition] = "VR",
             [PageKeys.StockDetails] = "VR",
             [PageKeys.CustomerPos] = "VRWU",
+            [PageKeys.Quotations] = "VRWU",
+            [PageKeys.Leads] = "VRWU",
+            [PageKeys.Enquiries] = "VRWU",
+            [PageKeys.Checklists] = "VR",
+            [PageKeys.Currencies] = "VR",
+            [PageKeys.Categories] = "VR",
+            [PageKeys.HsnCodes] = "VR",
+            [PageKeys.Materials] = "VR",
+            [PageKeys.Processes] = "VR",
+            [PageKeys.BillOfMaterials] = "VR",
             [PageKeys.Orders] = "VRWU",
             [PageKeys.Attendance] = "VR",
             [PageKeys.SalesReport] = "VR",
@@ -237,6 +283,10 @@ public static class DefaultPermissions
             [PageKeys.Uom] = "VR",
             [PageKeys.Stores] = "VR",
             [PageKeys.DeliveryChallans] = "VRWU",
+            [PageKeys.LabourWorkOrders] = "VRWU",
+            [PageKeys.LabourChallans] = "VRWU",
+            [PageKeys.ProformaInvoices] = "VRWU",
+            [PageKeys.CreditNotes] = "VR",
             [PageKeys.JobCards] = "VRWU",
             [PageKeys.Breakdowns] = "VRW",
             [PageKeys.LeaveRequests] = "VRW",

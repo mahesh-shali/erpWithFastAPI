@@ -2,12 +2,21 @@ import { useEffect, useState } from 'react';
 import { api, type Customer, type ItemLookup, type Store } from '../../api/client';
 
 export const PO_ROUTE = '/sales/customer-po';
+export const QUOTATION_ROUTE = '/sales/quotations';
+export const LEAD_ROUTE = '/sales/leads';
+export const ENQUIRY_ROUTE = '/sales/enquiries';
 export const WO_ROUTE = '/production/work-orders';
 export const INVOICE_ROUTE = '/sales/invoices';
+export const DC_ROUTE = '/sales/delivery-challans';
+export const PROFORMA_ROUTE = '/sales/proforma-invoices';
+export const CREDIT_NOTE_ROUTE = '/sales/credit-notes';
+export const LABOUR_ORDER_ROUTE = '/sales/labour-work-orders';
+export const LABOUR_DC_ROUTE = '/sales/labour-challans';
+export const LABOUR_INVOICE_ROUTE = '/sales/labour-work-invoices';
 
-/** Status badge for any document (Draft, Confirmed, Submitted, Completed, Cancelled). */
+/** Status badge for any document (Draft, Confirmed, Submitted, Completed, Cancelled, Short Closed; approval Pending / Authorized / Rejected). */
 export function DocPill({ status, label }: { status: string; label?: string }) {
-  return <span className={`status status-${status.toLowerCase()}`}>{label ?? status}</span>;
+  return <span className={`status status-${status.toLowerCase().replace(/\s+/g, '-')}`}>{label ?? status}</span>;
 }
 
 /** Pickers for the sales screens. Each list loads only when asked for. */

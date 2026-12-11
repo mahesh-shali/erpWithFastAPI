@@ -16,6 +16,21 @@ ALLOWED_TABLES = frozenset({
     # sales flow: Customer P.O. -> Work Order -> Sales Invoice
     "customer_pos", "customer_po_lines", "work_orders", "work_order_materials",
     "sales_invoices", "sales_invoice_lines",
+    # credit notes to customers (sales returns, rate differences); stores (warehouses)
+    "credit_notes", "credit_note_lines", "stores",
+    # delivery challans (dispatch before the invoice) and proforma invoices (advance bills), both from a customer P.O.
+    "delivery_challans", "delivery_challan_lines", "proforma_invoices", "proforma_invoice_lines",
+    # purchasing: vendors (no bank details or PAN: column grant) -> purchase orders -> goods received
+    "vendors", "purchase_orders", "purchase_order_lines", "goods_receipts", "goods_receipt_lines",
+    # ... -> purchase bill (vendor invoice); debit notes (rejections returned, rate differences)
+    "purchase_bills", "purchase_bill_lines", "debit_notes", "debit_note_lines",
+    # store credit note: inspected, accepted GRN quantity put into stock
+    "store_credit_notes", "store_credit_note_lines",
+    # engineering: material grades, processes, bills of materials
+    "materials", "processes", "boms", "bom_lines", "bom_operations",
+    # labour work (job work on customer material): order -> challan -> invoice
+    "labour_work_orders", "labour_work_order_lines", "labour_challans", "labour_challan_lines",
+    "labour_invoices", "labour_invoice_lines",
 })
 
 # Page rights (Master module) -> tables the AI may query for that user. A user who can't read the
@@ -28,6 +43,22 @@ PAGE_TABLES: dict[str, frozenset[str]] = {
     "customer-pos": frozenset({"customer_pos", "customer_po_lines"}),
     "work-orders": frozenset({"work_orders", "work_order_materials"}),
     "sales-invoices": frozenset({"sales_invoices", "sales_invoice_lines"}),
+    "credit-notes": frozenset({"credit_notes", "credit_note_lines"}),
+    "delivery-challans": frozenset({"delivery_challans", "delivery_challan_lines"}),
+    "proforma-invoices": frozenset({"proforma_invoices", "proforma_invoice_lines"}),
+    "stores": frozenset({"stores"}),
+    "vendors": frozenset({"vendors"}),
+    "purchase-orders": frozenset({"purchase_orders", "purchase_order_lines"}),
+    "goods-receipts": frozenset({"goods_receipts", "goods_receipt_lines"}),
+    "purchase-bills": frozenset({"purchase_bills", "purchase_bill_lines"}),
+    "debit-notes": frozenset({"debit_notes", "debit_note_lines"}),
+    "store-credit-notes": frozenset({"store_credit_notes", "store_credit_note_lines"}),
+    "materials": frozenset({"materials"}),
+    "processes": frozenset({"processes"}),
+    "bill-of-materials": frozenset({"boms", "bom_lines", "bom_operations"}),
+    "labour-work-orders": frozenset({"labour_work_orders", "labour_work_order_lines"}),
+    "labour-challans": frozenset({"labour_challans", "labour_challan_lines"}),
+    "labour-work-invoices": frozenset({"labour_invoices", "labour_invoice_lines"}),
 }
 
 

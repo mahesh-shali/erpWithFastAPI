@@ -161,7 +161,10 @@ public static class PageKeys
     public const string StockPosition = "stock-position";
     public const string StockAddition = "stock-addition";
     public const string SalesInvoices = "sales-invoices";
+    public const string CreditNotes = "credit-notes";
     public const string PurchaseOrders = "purchase-orders";
+    /// <summary>Planning › Authorisation: the common approval screen. Update = may authorize or reject documents.</summary>
+    public const string Authorisation = "authorisation";
     public const string PurchaseBills = "purchase-bills";
     public const string ProductionPlan = "production-plan";
     public const string WorkOrders = "work-orders";
@@ -177,17 +180,39 @@ public static class PageKeys
     public const string StockDetails = "stock-details";
     /// <summary>Sales › Orders › Customer P.O.: the purchase order a customer raises on us (drives production and invoicing).</summary>
     public const string CustomerPos = "customer-pos";
+    public const string Quotations = "quotations";
+    /// <summary>Sales › Orders › Leads: prospects before they are customers.</summary>
+    public const string Leads = "leads";
+    /// <summary>Sales › Orders › Customer Enquiries (+ feasibility study).</summary>
+    public const string Enquiries = "enquiries";
+    /// <summary>Master › General › Checklists: feasibility, contract review and risk analysis questions.</summary>
+    public const string Checklists = "checklists";
+    /// <summary>Master › General › Currencies (+ daily rates) for export invoices.</summary>
+    public const string Currencies = "currencies";
     // Master
     public const string Uom = "uom";
+    /// <summary>Master › Inventory › Categories: the names items' category is picked from.</summary>
+    public const string Categories = "categories";
+    /// <summary>Master › Inventory › HSN / SAC codes with GST rates.</summary>
+    public const string HsnCodes = "hsn-codes";
+    /// <summary>Master › Engineering › Materials: material grades items are made of.</summary>
+    public const string Materials = "materials";
+    /// <summary>Master › Engineering › Processes: operations with hourly rates (BOM routings).</summary>
+    public const string Processes = "processes";
     public const string Stores = "stores";
     // Sales & Labour Work
     public const string LabourWorkOrders = "labour-work-orders";
     public const string LabourWorkInvoices = "labour-work-invoices";
+    public const string LabourChallans = "labour-challans";
     public const string DeliveryChallans = "delivery-challans";
+    /// <summary>Sales › Invoices › Proforma Invoices (from a confirmed Customer P.O.).</summary>
+    public const string ProformaInvoices = "proforma-invoices";
     // Purchase & Subcontract
     public const string SubcontractOrders = "subcontract-orders";
     public const string SubcontractChallans = "subcontract-challans";
     public const string GoodsReceipts = "goods-receipts";
+    public const string StoreCreditNotes = "store-credit-notes";
+    public const string DebitNotes = "debit-notes";
     // Planning
     public const string Mrp = "mrp";
     // Production
@@ -348,6 +373,34 @@ public class Customer : ITenantOwned
     public int PaymentTermsDays { get; set; }
 }
 
+/// <summary>Master › Vendors: a supplier the organization buys from, with the details needed to pay it.</summary>
+public class Vendor : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationId { get; set; }
+    public string Name { get; set; } = default!;
+    public string? ContactPerson { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    /// <summary>GSTIN / VAT number.</summary>
+    public string? TaxId { get; set; }
+    /// <summary>PAN (Indian permanent account number), used for TDS.</summary>
+    public string? Pan { get; set; }
+    /// <summary>Street lines; City / State / PostalCode / Country are separate.</summary>
+    public string? Address { get; set; }
+    public string? City { get; set; }
+    public string? State { get; set; }
+    public string? PostalCode { get; set; }
+    public string? Country { get; set; }
+    /// <summary>Days the organization has to pay this vendor's bills.</summary>
+    public int PaymentTermsDays { get; set; }
+    public string? BankName { get; set; }
+    public string? BankAccountNo { get; set; }
+    public string? BankIfsc { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public class Product : ITenantOwned
 {
     public Guid Id { get; set; }
@@ -376,6 +429,9 @@ public class Product : ITenantOwned
     public int LeadTimeDays { get; set; }
     public string? DrawingNo { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>Material grade the item is made of (Master › Engineering › Materials), if any.</summary>
+    public Guid? MaterialId { get; set; }
+    public Material? Material { get; set; }
 }
 
 public static class ItemType

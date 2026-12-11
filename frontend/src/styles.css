@@ -141,6 +141,7 @@ body.no-scroll { overflow: hidden; }
 select { padding: .55rem .6rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: #fff; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem 1rem; align-items: end; }
 .form-grid h2 { grid-column: 1 / -1; margin: 0; font-size: 1.05rem; }
+.form-grid h3 { grid-column: 1 / -1; margin: .5rem 0 0; font-size: .9rem; color: var(--muted); }
 .form-grid .actions { grid-column: 1 / -1; }
 .actions { display: flex; gap: .75rem; align-items: center; margin-top: .75rem; }
 .row-actions { display: flex; gap: .75rem; align-items: center; }
@@ -371,6 +372,22 @@ textarea { width: 100%; padding: .6rem .75rem; border: 1px solid var(--border); 
 fieldset:disabled textarea { background: var(--bg); color: var(--text); }
 .status-confirmed { background: var(--accent-weak); color: var(--accent); }
 .status-completed { background: #e7f5e7; color: #006300; }
+.status-pending { background: #fff4e0; color: #8a4b00; }
+.status-authorized { background: #e7f5e7; color: #006300; }
+.status-rejected { background: #fdecea; color: var(--danger); }
+.status-short-closed { background: #f3f4f6; color: #374151; }
+.status-inspected { background: #e7f5e7; color: #006300; }
+.status-open { background: var(--accent-weak); color: var(--accent); }
+.status-won { background: #e7f5e7; color: #006300; }
+.status-lost { background: #fdecea; color: var(--danger); }
+.status-active { background: #e7f5e7; color: #006300; }
+.status-obsolete { background: #f3f4f6; color: #6b7280; }
+/* Document totals block (purchase orders): label left, amount right, grand total bold */
+table.totals { margin: 1rem 0 .5rem auto; min-width: 300px; border-collapse: collapse; }
+table.totals th { text-align: left; font-weight: 500; color: var(--muted); padding: .2rem 1.5rem .2rem 0; }
+table.totals td { padding: .2rem 0; }
+table.totals tr.grand th, table.totals tr.grand td { font-weight: 700; color: var(--text); border-top: 1px solid var(--border); padding-top: .4rem; }
+form.inline { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
 .stock-ok { background: #e7f5e7; color: #006300; }
 .stock-reorder { background: #fff4e5; color: #9a5b00; }
 .stock-short { background: #fdecea; color: var(--danger); }

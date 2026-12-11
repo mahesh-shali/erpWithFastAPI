@@ -72,7 +72,14 @@ public class SalesFlowTests(ApiFactory factory)
     {
         var po = await Ok<CustomerPoDto>(await c.PostAsJsonAsync("/api/customer-pos",
             new UpsertCustomerPoRequest(customer, "PO-" + Guid.NewGuid().ToString("N")[..6], null, null, null, [.. lines])));
-        return await Ok<CustomerPoDto>(await c.PostAsync($"/api/customer-pos/{po.Id}/confirm", null));
+        return await Approve(c, po.Id);
+    }
+
+    /// <summary>Authorizes a customer P.O. in Planning › Authorisation, which confirms it.</summary>
+    private static async Task<CustomerPoDto> Approve(HttpClient c, Guid id)
+    {
+        await Ok<ApprovalResultDto>(await c.PostAsync($"/api/approvals/customer-po/{id}/approve", null));
+        return (await c.GetFromJsonAsync<CustomerPoDto>($"/api/customer-pos/{id}"))!;
     }
 
     private static Task<HttpResponseMessage> DraftWo(HttpClient c, Guid poLine, int qty, Guid store, decimal otherCost = 0,
@@ -94,6 +101,176 @@ public class SalesFlowTests(ApiFactory factory)
         (await c.GetFromJsonAsync<StockItemDetailsDto>($"/api/stock/details/{product}"))!.Summary;
 
     // ---------------- Masters ----------------
+
+    [Fact]
+    public async Task A_customer_po_is_confirmed_by_authorising_it()
+    {
+        var c = await NewOrg();
+        var fg = await Item(c, "AP-" + Guid.NewGuid().ToString("N")[..5]);
+        var cust = await Customer(c);
+        var main = await MainStore(c);
+        UpsertCustomerPoRequest Req(int qty) => new(cust.Id, "APPR/1", null, null, null, [new CustomerPoLineRequest(fg.Id, qty, 100m)]);
+        var draft = await Ok<CustomerPoDto>(await c.PostAsJsonAsync("/api/customer-pos", Req(3)));
+        draft.Should().BeEquivalentTo(new { Status = "Draft", ApprovalStatus = "Pending" });
+
+        var pending = (await c.GetFromJsonAsync<List<PendingApprovalDto>>("/api/approvals/pending?type=customer-po"))!;
+        pending.Should().ContainSingle().Which.Should().Match<PendingApprovalDto>(p =>
+            p.Id == draft.Id && p.Party == cust.Name && p.Amount == 354 && p.Route == $"/sales/customer-po/{draft.Id}" && p.TypeName == "Customer P.O.");
+        (await c.GetFromJsonAsync<List<ApprovalTypeDto>>("/api/approvals/types"))!.Should().Contain(t => t.Type == "customer-po" && t.Pending == 1);
+        (await c.GetFromJsonAsync<PagedResult<CustomerPoSummaryDto>>("/api/customer-pos?approval=Pending"))!.Items
+            .Should().ContainSingle(p => p.Id == draft.Id && p.ApprovalStatus == "Pending");
+
+        // Rejected: stays a draft, nothing can be raised against it; saving it again sends it back.
+        (await c.PostAsJsonAsync($"/api/approvals/customer-po/{draft.Id}/reject", new RejectRequest("Rate not agreed"))).EnsureSuccessStatusCode();
+        var rejected = (await c.GetFromJsonAsync<CustomerPoDto>($"/api/customer-pos/{draft.Id}"))!;
+        rejected.Should().BeEquivalentTo(new { Status = "Draft", ApprovalStatus = "Rejected", ApprovalRemarks = "Rate not agreed", ApprovedBy = "Owner" });
+        (await Error(await DraftWo(c, rejected.Lines[0].Id, 1, main.Id), HttpStatusCode.BadRequest)).Should().Contain("confirmed P.O.");
+        (await c.GetFromJsonAsync<List<PendingApprovalDto>>("/api/approvals/pending?type=customer-po"))!.Should().BeEmpty();
+        (await Ok<CustomerPoDto>(await c.PutAsJsonAsync($"/api/customer-pos/{draft.Id}", Req(4)))).ApprovalStatus.Should().Be("Pending");
+
+        // A manager sees it waiting but can't decide; authorizing confirms it.
+        var manager = await NewUserIn(c, "Manager");
+        (await manager.GetFromJsonAsync<List<PendingApprovalDto>>("/api/approvals/pending"))!.Should().Contain(p => p.Id == draft.Id);
+        (await manager.PostAsync($"/api/approvals/customer-po/{draft.Id}/approve", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var po = await Approve(c, draft.Id);
+        po.Should().BeEquivalentTo(new { Status = "Confirmed", ApprovalStatus = "Authorized", ApprovedBy = "Owner" });
+        po.ConfirmedAt.Should().NotBeNull();
+        (await c.PostAsync($"/api/approvals/customer-po/{draft.Id}/approve", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.PutAsJsonAsync($"/api/customer-pos/{draft.Id}", Req(5))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await DraftWo(c, po.Lines[0].Id, 1, main.Id)).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // The old shortcut is gone: confirming means authorising.
+        (await c.PostAsync($"/api/customer-pos/{draft.Id}/confirm", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_draft_po_takes_added_removed_and_changed_lines()
+    {
+        var c = await NewOrg();
+        var a = await Item(c, "ED-A-" + Guid.NewGuid().ToString("N")[..5], price: 100m, tax: 18m);
+        var b = await Item(c, "ED-B-" + Guid.NewGuid().ToString("N")[..5], price: 250m, tax: 12m);
+        var d = await Item(c, "ED-D-" + Guid.NewGuid().ToString("N")[..5], price: 40m, tax: 5m);
+        var cust = await Customer(c);
+        UpsertCustomerPoRequest Req(params CustomerPoLineRequest[] lines) => new(cust.Id, "EDIT/1", null, null, null, [.. lines]);
+        CustomerPoLineRequest L(ProductDto p, int qty, decimal rate, decimal? tax = null) => new(p.Id, qty, rate, tax);
+        Task<CustomerPoDto> Put(Guid id, UpsertCustomerPoRequest r) => c.PutAsJsonAsync($"/api/customer-pos/{id}", r).ContinueWith(t => Ok<CustomerPoDto>(t.Result)).Unwrap();
+        static object Lines(CustomerPoDto p) => p.Lines.Select(l => new { l.LineNo, l.Sku, l.Quantity, l.Rate, l.TaxRate, l.Amount, l.TaxAmount }).ToList();
+
+        var po = await Ok<CustomerPoDto>(await c.PostAsJsonAsync("/api/customer-pos", Req(L(a, 2, 100m), L(b, 3, 250m))));
+
+        // Add a line, change another's quantity and rate.
+        po = await Put(po.Id, Req(L(a, 5, 120m), L(b, 3, 250m), L(d, 10, 40m)));
+        Lines(po).Should().BeEquivalentTo(new object[]
+        {
+            new { LineNo = 1, a.Sku, Quantity = 5, Rate = 120m, TaxRate = 18m, Amount = 600m, TaxAmount = 108m },
+            new { LineNo = 2, b.Sku, Quantity = 3, Rate = 250m, TaxRate = 12m, Amount = 750m, TaxAmount = 90m },
+            new { LineNo = 3, d.Sku, Quantity = 10, Rate = 40m, TaxRate = 5m, Amount = 400m, TaxAmount = 20m },
+        }, o => o.WithStrictOrdering());
+        po.GrandTotal.Should().Be(1968m);
+
+        // Remove the first line: the rest are renumbered; a typed GST % replaces the item's.
+        po = await Put(po.Id, Req(L(b, 3, 250m, 18m), L(d, 10, 40m)));
+        Lines(po).Should().BeEquivalentTo(new object[]
+        {
+            new { LineNo = 1, b.Sku, Quantity = 3, Rate = 250m, TaxRate = 18m, Amount = 750m, TaxAmount = 135m },
+            new { LineNo = 2, d.Sku, Quantity = 10, Rate = 40m, TaxRate = 5m, Amount = 400m, TaxAmount = 20m },
+        }, o => o.WithStrictOrdering());
+
+        // A removed item comes back; rates are kept to 2 decimals and the amount follows the stored rate.
+        po = await Put(po.Id, Req(L(d, 3, 33.333m, 12.345m), L(a, 1, 100m)));
+        Lines(po).Should().BeEquivalentTo(new object[]
+        {
+            new { LineNo = 1, d.Sku, Quantity = 3, Rate = 33.33m, TaxRate = 12.35m, Amount = 99.99m, TaxAmount = 12.35m },
+            new { LineNo = 2, a.Sku, Quantity = 1, Rate = 100m, TaxRate = 18m, Amount = 100m, TaxAmount = 18m },
+        }, o => o.WithStrictOrdering());
+        po.Should().BeEquivalentTo(new { SubTotal = 199.99m, TaxTotal = 30.35m, GrandTotal = 230.34m });
+        (await c.GetFromJsonAsync<CustomerPoDto>($"/api/customer-pos/{po.Id}"))!.Lines.Should().HaveCount(2);
+
+        // Refused edits leave the saved lines alone.
+        (await Error(await c.PutAsJsonAsync($"/api/customer-pos/{po.Id}", Req(L(a, 1, 1m), L(a, 2, 1m))), HttpStatusCode.BadRequest))
+            .Should().Contain("only once");
+        (await c.PutAsJsonAsync($"/api/customer-pos/{po.Id}", Req())).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.PutAsJsonAsync($"/api/customer-pos/{po.Id}", Req(L(a, 0, 1m)))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Lines((await c.GetFromJsonAsync<CustomerPoDto>($"/api/customer-pos/{po.Id}"))!).Should().BeEquivalentTo(Lines(po));
+    }
+
+    [Fact]
+    public async Task A_confirmed_po_is_amended_and_the_amendment_authorized_again()
+    {
+        var c = await NewOrg();
+        var main = await MainStore(c);
+        var a = await Item(c, "AM-A-" + Guid.NewGuid().ToString("N")[..5], price: 100m, tax: 18m);
+        var b = await Item(c, "AM-B-" + Guid.NewGuid().ToString("N")[..5], price: 250m, tax: 12m);
+        var d = await Item(c, "AM-D-" + Guid.NewGuid().ToString("N")[..5], price: 40m, tax: 5m);
+        var rm = await Item(c, "AM-RM-" + Guid.NewGuid().ToString("N")[..5], "Raw Material", 10m);
+        await Receive(c, main.Id, rm.Id, 100, 10m);
+        var cust = await Customer(c);
+        var po = await ConfirmedPo(c, cust.Id, new CustomerPoLineRequest(a.Id, 5, 100m), new CustomerPoLineRequest(b.Id, 3, 250m));
+        var lineA = po.Lines.Single(l => l.ProductId == a.Id);
+        var lineB = po.Lines.Single(l => l.ProductId == b.Id);
+        await ProducedWo(c, lineA.Id, 2, main.Id, 0m, new WorkOrderMaterialRequest(rm.Id, 2));
+        po = (await c.GetFromJsonAsync<CustomerPoDto>($"/api/customer-pos/{po.Id}"))!;
+        po.Lines.Should().Contain(l => l.Id == lineA.Id && l.HasDocuments).And.Contain(l => l.Id == lineB.Id && !l.HasDocuments);
+
+        UpsertCustomerPoRequest Amend(string? reason, params CustomerPoLineRequest[] lines) =>
+            new(cust.Id, po.CustomerPoNo, po.PoDate, po.DeliveryDate, po.Remarks, [.. lines], null, reason);
+        CustomerPoLineRequest A(int qty, decimal rate = 100m, Guid? product = null) => new(product ?? a.Id, qty, rate, null, lineA.Id);
+        var keepB = new CustomerPoLineRequest(b.Id, 3, 250m, null, lineB.Id);
+        Task<HttpResponseMessage> Put(UpsertCustomerPoRequest r) => c.PutAsJsonAsync($"/api/customer-pos/{po.Id}", r);
+
+        // Refused: no reason, another customer, nothing changed, below what is produced, removing or re-iteming a produced line.
+        (await Error(await Put(Amend(null, A(6), keepB)), HttpStatusCode.BadRequest)).Should().Contain("reason");
+        var other = await Customer(c);
+        (await Error(await Put(Amend("x", A(6), keepB) with { CustomerId = other.Id }), HttpStatusCode.BadRequest)).Should().Contain("customer");
+        (await Error(await Put(Amend("No change", A(5), keepB)), HttpStatusCode.BadRequest)).Should().Contain("Nothing was changed");
+        (await Error(await Put(Amend("Less", A(1), keepB)), HttpStatusCode.BadRequest)).Should().Contain("2 already produced");
+        (await Error(await Put(Amend("Drop A", keepB)), HttpStatusCode.BadRequest)).Should().Contain("can't be removed");
+        (await Error(await Put(Amend("Swap", A(5, 100m, d.Id), keepB)), HttpStatusCode.BadRequest)).Should().Contain("item can't be changed");
+        (await c.GetFromJsonAsync<CustomerPoDto>($"/api/customer-pos/{po.Id}"))!.Should().BeEquivalentTo(new { AmendmentNo = 0, ApprovalStatus = "Authorized" });
+
+        // Amendment 1: line A down to 4 at a new rate, B (nothing done) removed, D added. The P.O. stays confirmed, on hold.
+        var amended = await Ok<CustomerPoDto>(await Put(Amend("Customer revised schedule", A(4, 120m), new CustomerPoLineRequest(d.Id, 2, 40m))));
+        amended.Should().BeEquivalentTo(new { Status = "Confirmed", ApprovalStatus = "Pending", AmendmentNo = 1 });
+        amended.Lines.Select(l => new { l.Id, l.LineNo, l.ProductId, l.Quantity, l.Rate, l.Amount }).Should().BeEquivalentTo(new object[]
+        {
+            new { lineA.Id, LineNo = 1, ProductId = a.Id, Quantity = 4, Rate = 120m, Amount = 480m },
+            new { amended.Lines[1].Id, LineNo = 3, ProductId = d.Id, Quantity = 2, Rate = 40m, Amount = 80m },   // B's number isn't reused
+        }, o => o.WithStrictOrdering());
+        amended.GrandTotal.Should().Be(480m + 86.4m + 80m + 4m);
+        (await Error(await DraftWo(c, lineA.Id, 1, main.Id), HttpStatusCode.BadRequest)).Should().Contain("waiting for authorisation");
+        (await c.GetFromJsonAsync<List<DocumentLinkDto>>("/api/sales/lookups/open-pos"))!.Should().NotContain(p => p.Id == po.Id);
+        (await c.GetFromJsonAsync<List<PendingApprovalDto>>("/api/approvals/pending?type=customer-po"))!.Should().ContainSingle()
+            .Which.Should().Match<PendingApprovalDto>(p => p.Number == po.Number + " Amd 1" && p.TypeName == "Customer P.O. amendment");
+
+        // Rejected: still on hold; changing it again updates the same amendment.
+        (await c.PostAsJsonAsync($"/api/approvals/customer-po/{po.Id}/reject", new RejectRequest("Rate too high"))).EnsureSuccessStatusCode();
+        (await Error(await DraftWo(c, lineA.Id, 1, main.Id), HttpStatusCode.BadRequest)).Should().Contain("rejected");
+        amended = await Ok<CustomerPoDto>(await Put(Amend("Customer revised schedule, rate agreed", A(6, 110m),
+            new CustomerPoLineRequest(d.Id, 2, 40m, null, amended.Lines[1].Id))));
+        amended.Should().BeEquivalentTo(new { ApprovalStatus = "Pending", AmendmentNo = 1 });
+
+        // Authorized: released again, with the version it replaced on record.
+        var result = await Ok<ApprovalResultDto>(await c.PostAsync($"/api/approvals/customer-po/{po.Id}/approve", null));
+        result.Number.Should().Be($"{po.Number} amendment 1");
+        po = (await c.GetFromJsonAsync<CustomerPoDto>($"/api/customer-pos/{po.Id}"))!;
+        po.Should().BeEquivalentTo(new { Status = "Confirmed", ApprovalStatus = "Authorized", AmendmentNo = 1 });
+        var first = po.Amendments.Should().ContainSingle().Subject;
+        first.Should().BeEquivalentTo(new { AmendmentNo = 1, Reason = "Customer revised schedule, rate agreed", Status = "Authorized", CreatedBy = "Owner",
+            DecidedBy = "Owner" });
+        first.Before.Lines.Select(l => (l.Sku, l.Quantity, l.Rate)).Should().Equal((a.Sku, 5, 100m), (b.Sku, 3, 250m));
+        first.After.Lines.Select(l => (l.Sku, l.Quantity, l.Rate)).Should().Equal((a.Sku, 6, 110m), (d.Sku, 2, 40m));
+        (await DraftWo(c, lineA.Id, 1, main.Id)).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await c.GetFromJsonAsync<List<DocumentLinkDto>>("/api/sales/lookups/open-pos"))!.Should().Contain(p => p.Id == po.Id);
+
+        // Amendment 2 starts from what amendment 1 made.
+        var lineD = po.Lines.Single(l => l.ProductId == d.Id);
+        await Ok<CustomerPoDto>(await Put(Amend("Extra quantity", A(6, 110m), new CustomerPoLineRequest(d.Id, 5, 40m, null, lineD.Id))));
+        po = (await Approve(c, po.Id));
+        po.Amendments!.Select(x => x.AmendmentNo).Should().Equal(1, 2);
+        po.Amendments![1].Before.Should().BeEquivalentTo(po.Amendments[0].After);
+        po.Amendments![1].After.Lines.Single(l => l.Sku == d.Sku).Quantity.Should().Be(5);
+        (await c.GetFromJsonAsync<PagedResult<CustomerPoSummaryDto>>("/api/customer-pos"))!.Items.Single(x => x.Id == po.Id).AmendmentNo.Should().Be(2);
+    }
 
     [Fact]
     public async Task Items_keep_every_detail_and_inactive_items_leave_the_pickers()
@@ -170,7 +347,7 @@ public class SalesFlowTests(ApiFactory factory)
         var line = draft.Lines.Single();
         (await Error(await DraftWo(c, line.Id, 1, main.Id), HttpStatusCode.BadRequest)).Should().Contain("confirmed P.O.");
 
-        var po = await Ok<CustomerPoDto>(await c.PostAsync($"/api/customer-pos/{draft.Id}/confirm", null));
+        var po = await Approve(c, draft.Id);
         po.Status.Should().Be("Confirmed");
         (await Details(c, fg.Id)).Should().BeEquivalentTo(new { OnHand = 0, Committed = 10, Available = -10, Status = "Short" });
 
@@ -247,7 +424,7 @@ public class SalesFlowTests(ApiFactory factory)
         await c.DeleteAsync($"/api/work-orders/{big.Id}");
 
         var wo = await ProducedWo(c, line.Id, 5, main.Id, 0m, new WorkOrderMaterialRequest(rm.Id, 10));
-        (await Error(await c.PostAsync($"/api/customer-pos/{po.Id}/cancel", null), HttpStatusCode.BadRequest)).Should().Contain("work orders or invoices");
+        (await Error(await c.PostAsync($"/api/customer-pos/{po.Id}/cancel", null), HttpStatusCode.BadRequest)).Should().Contain("work orders, delivery challans or invoices");
 
         await Ok<WorkOrderDto>(await c.PostAsync($"/api/work-orders/{wo.Id}/cancel", null));
         (await Details(c, rm.Id)).OnHand.Should().Be(10);
@@ -311,7 +488,7 @@ public class SalesFlowTests(ApiFactory factory)
         var other = await NewOrg();
         (await other.GetAsync($"/api/customer-pos/{po.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await other.GetFromJsonAsync<PagedResult<CustomerPoSummaryDto>>("/api/customer-pos"))!.Items.Should().BeEmpty();
-        (await other.PostAsync($"/api/customer-pos/{po.Id}/confirm", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await other.PostAsync($"/api/approvals/customer-po/{po.Id}/approve", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await other.PostAsJsonAsync("/api/customer-pos", new UpsertCustomerPoRequest(cust.Id, "X", null, null, null,
             [new CustomerPoLineRequest(fg.Id, 1, 1m)]))).StatusCode.Should().Be(HttpStatusCode.NotFound);   // the customer is not theirs
     }

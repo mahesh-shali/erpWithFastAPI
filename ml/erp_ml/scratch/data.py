@@ -55,9 +55,16 @@ def _product(rng: random.Random) -> str:
     return f"{name} {rng.choice([10, 20, 25, 40, 50, 100])}mm" if r < 0.6 else name
 
 
+def _vendor(rng: random.Random) -> str:
+    if rng.random() < 0.3:
+        return f"Vendor {rng.randint(1, 999)}"
+    return f"{rng.choice(FIRMS)} {rng.choice(['Steels', 'Castings', 'Forgings', 'Suppliers', *FIRM_TYPES])}"
+
+
 SYNTHETIC: dict[str, Callable[[random.Random], Any]] = {
     "city": lambda rng: rng.choice(CITIES),
     "customer": _customer,
+    "vendor": _vendor,
     "product": _product,
     "category": lambda rng: rng.choice(CATEGORIES),
     "year": lambda rng: rng.randint(2018, 2030),
@@ -69,14 +76,16 @@ SYNTHETIC: dict[str, Callable[[random.Random], Any]] = {
 # doesn't have (salaries, suppliers). Without them a from-scratch model maps *everything* to some SQL, confidently.
 OFF_TOPIC = "off_topic"
 OFF_TOPIC_REPLY = ("I can't answer that from your ERP data: I only know about customers, items and stock, orders, "
-                   "customer P.O.s, work orders, sales invoices and users.")
+                   "customer P.O.s, work orders, delivery challans, proforma invoices, sales invoices, credit notes, "
+                   "users, vendors, purchase orders, store "
+                   "credit notes, purchase bills and debit notes, stores, bills of materials and labour work.")
 OFF_TOPIC_SUBJECTS = [
     "the weather today", "the capital of France", "the cricket score", "how to cook biryani",
     "Python programming", "the stock market", "today's news", "my horoscope", "the share price of Tata",
     "fixing my laptop", "the meaning of life", "the best movie this year", "the time in London",
     "translating hello into Hindi", "the price of gold", "booking a flight", "the election results", "football",
-    "employee salaries", "staff attendance", "leave balances", "supplier payments", "vendor bills",
-    "our bank balance", "purchase orders to suppliers", "the payroll", "employee birthdays", "office rent",
+    "employee salaries", "staff attendance", "leave balances", "supplier payments",
+    "our bank balance", "the payroll", "employee birthdays", "office rent",
 ]
 OFF_TOPIC_FORMS = ["What about {s}?", "Tell me about {s}.", "Can you help me with {s}?", "{s}?", "I need info on {s}",
                    "Explain {s} to me.", "What do you know about {s}?", "Show me {s}."]

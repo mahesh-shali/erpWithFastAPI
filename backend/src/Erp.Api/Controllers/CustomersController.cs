@@ -62,8 +62,10 @@ public class CustomersController(ErpDbContext db) : ControllerBase
     [HttpDelete("{id:guid}"), RequirePage(PageKeys.Customers, PageAction.Delete)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        if (await db.CustomerPos.AnyAsync(p => p.CustomerId == id, ct) || await db.SalesInvoices.AnyAsync(i => i.CustomerId == id, ct))
-            throw new ConflictException("This customer has P.O.s or invoices and can't be deleted.");
+        if (await db.CustomerPos.AnyAsync(p => p.CustomerId == id, ct) || await db.SalesInvoices.AnyAsync(i => i.CustomerId == id, ct)
+            || await db.SalesQuotations.AnyAsync(q => q.CustomerId == id, ct) || await db.CustomerEnquiries.AnyAsync(e => e.CustomerId == id, ct)
+            || await db.Leads.AnyAsync(l => l.CustomerId == id, ct))
+            throw new ConflictException("This customer has leads, enquiries, quotations, P.O.s or invoices and can't be deleted.");
         var deleted = await db.Customers.Where(c => c.Id == id).ExecuteDeleteAsync(ct);
         if (deleted == 0) return NotFound();
         return NoContent();

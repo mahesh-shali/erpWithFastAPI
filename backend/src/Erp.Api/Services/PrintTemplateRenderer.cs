@@ -335,7 +335,7 @@ public static class PrintTemplateRenderer
             new(Guid.Empty, 2, Guid.Empty, "FG-2040", "Gate valve 4\" cast iron", "NOS", "8481", 4, 3200m, 18m, 12800m, 2304m, 0, 0, 4, 4, 0),
         };
         var po = new CustomerPoDto(Guid.Empty, "CPO-00017", Guid.Empty, "Sample Customer Pvt Ltd", "PO/2026/0815", today, today.AddDays(21),
-            "Confirmed", "Deliver in wooden crates.", 25300m, 4554m, 29854m, DateTime.UtcNow, DateTime.UtcNow, null, null, lines, [], []);
+            "Confirmed", "Authorized", "Sample Approver", DateTime.UtcNow, null, "Deliver in wooden crates.", 25300m, 4554m, 29854m, DateTime.UtcNow, DateTime.UtcNow, null, null, lines, [], []);
         var customer = new PrintPartyDto("Sample Customer Pvt Ltd", "Plot 7, MIDC Industrial Area\nPune 411019\nMaharashtra\nIndia",
             "27ABCDE1234F1Z5", "Maharashtra", "+91 20 5555 0100", "purchase@sample.example");
         return (SampleCompany(company), customer, po);

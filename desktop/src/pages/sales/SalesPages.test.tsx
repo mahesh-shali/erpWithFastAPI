@@ -3,14 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { Route as RouterRoute, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
-  Customer, CustomerPo, InvoicePrint, SalesInvoice, StockDetailsRow, StockItemDetails, Store, WorkOrder,
+  Customer, CustomerPo, CustomerPoAmendment, InvoicePrint, SalesInvoice, StockDetailsRow, StockItemDetails, Store, WorkOrder,
 } from '../../api/client';
 import { calls, mockApi, perm, renderScreen, type Route } from '../../test/utils';
 import { CustomersPage } from '../DataPages';
 import { StockDetailsPage, StockItemDetailsPage } from '../inventory/StockDetailsPages';
 import { WorkOrderPage, WorkOrdersPage } from '../production/WorkOrderPages';
 import { SettingsPage } from '../settings/SettingsPage';
-import { CustomerPoPage, CustomerPosPage } from './CustomerPoPages';
+import { CustomerPoPage, CustomerPosPage, amendmentChanges } from './CustomerPoPages';
 import { InvoicePrintPage, SalesInvoicePage, lineMaths } from './InvoicePages';
 
 afterEach(() => vi.restoreAllMocks());
@@ -35,10 +35,12 @@ const LOOKUPS: Route[] = [
 
 const po = (over: Partial<CustomerPo> = {}): CustomerPo => ({
   id: 'po1', number: 'CPO-00001', customerId: 'c1', customerName: 'Acme Traders', customerPoNo: 'ACME/77', poDate: '2026-11-20',
-  deliveryDate: '2026-12-01', status: 'Confirmed', remarks: null, subTotal: 5000, taxTotal: 900, grandTotal: 5900,
+  deliveryDate: '2026-12-01', status: 'Confirmed', approvalStatus: 'Authorized', approvedBy: 'Demo Admin', approvedAt: '2026-11-20T10:00:00Z',
+  approvalRemarks: null, remarks: null, subTotal: 5000, taxTotal: 900, grandTotal: 5900,
   createdAt: '', confirmedAt: '', completedAt: null, cancelledAt: null,
   lines: [{ id: 'l1', lineNo: 1, productId: 'fg', sku: 'FG-1', productName: 'Valve', uom: 'NOS', hsnCode: '8481', quantity: 10, rate: 500,
-    taxRate: 18, amount: 5000, taxAmount: 900, producedQty: 6, invoicedQty: 2, toProduce: 4, toInvoice: 8, inStock: 4 }],
+    taxRate: 18, amount: 5000, taxAmount: 900, producedQty: 6, invoicedQty: 2, toProduce: 4, toInvoice: 8, inStock: 4,
+    dispatchedQty: 2, toDispatch: 8 }],
   workOrders: [{ id: 'w1', number: 'WO-00001', status: 'Submitted', date: '2026-11-21', amount: 900, detail: 'FG-1 × 6' }],
   invoices: [], ...over,
 });
@@ -76,18 +78,21 @@ describe('Customer P.O. screens', () => {
   it('lists P.O.s with progress and filters by status', async () => {
     const { fetch } = renderScreen(<CustomerPosPage />, [perm('customer-pos', 'VRW')], [['GET', '/api/customer-pos*', paged([{
       id: 'po1', number: 'CPO-00001', customerName: 'Acme Traders', customerPoNo: 'ACME/77', poDate: '2026-11-20', deliveryDate: null,
-      status: 'Confirmed', lineCount: 1, grandTotal: 5900, orderedQty: 10, producedQty: 6, invoicedQty: 2, createdAt: '' }])]]);
+      status: 'Confirmed', approvalStatus: 'Authorized', lineCount: 1, grandTotal: 5900, orderedQty: 10, producedQty: 6, invoicedQty: 2, createdAt: '' }])]]);
     const row = (await screen.findByRole('link', { name: 'CPO-00001' })).closest('tr')!;
     expect(row).toHaveTextContent('ACME/77');
     expect(row).toHaveTextContent('₹5,900.00');
     expect(row).toHaveTextContent('Confirmed');
+    expect(row).toHaveTextContent('Authorized');
     expect(screen.getByRole('link', { name: 'New P.O.' })).toHaveAttribute('href', '/sales/customer-po/new');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Draft');
     await waitFor(() => expect(calls(fetch)).toContain('GET /api/customer-pos?status=Draft&page=1&pageSize=25'));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Approval' }), 'Pending');
+    await waitFor(() => expect(calls(fetch)).toContain('GET /api/customer-pos?status=Draft&approval=Pending&page=1&pageSize=25'));
   });
 
   it('creates a draft with the item price and GST filled in, and totals with tax', async () => {
-    const draft = po({ status: 'Draft', workOrders: [] });
+    const draft = po({ status: 'Draft', approvalStatus: 'Pending', approvedBy: null, approvedAt: null, workOrders: [] });
     const { fetch } = at('/sales/customer-po/:id', <CustomerPoPage />, '/sales/customer-po/new', [perm('customer-pos', 'VRWUD')], [
       ['POST', '/api/customer-pos', draft], ['GET', '/api/customer-pos/po1', draft],
     ]);
@@ -102,10 +107,49 @@ describe('Customer P.O. screens', () => {
     expect(screen.getByRole('table', { name: 'Items' })).toHaveTextContent('₹5,900.00');      // 5000 + 18%
 
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByRole('button', { name: 'Confirm P.O.' })).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('waits for authorisation');
+    expect(screen.getByText(/Waiting for authorisation/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Authorize' })).toBeNull();     // no right on Authorisation
     expect(body(fetch, 'POST', '/api/customer-pos')).toMatchObject({
       customerId: 'c1', customerPoNo: 'ACME/77', lines: [{ productId: 'fg', quantity: 10, rate: 500, taxRate: 18 }],
     });
+  });
+
+  it('editing a draft: an item is offered once, a removed line frees it, a switched item brings its own price and GST', async () => {
+    const draft = po({
+      status: 'Draft', approvalStatus: 'Pending', approvedBy: null, approvedAt: null, workOrders: [],
+      lines: [
+        { ...po().lines[0], quantity: 10, rate: 450, taxRate: 5, producedQty: 0, invoicedQty: 0, dispatchedQty: 0 },
+        { ...po().lines[0], id: 'l2', lineNo: 2, productId: 'rm', sku: 'RM-1', productName: 'Brass rod', quantity: 4, rate: 70, taxRate: 18,
+          producedQty: 0, invoicedQty: 0, dispatchedQty: 0 },
+      ],
+    });
+    const { fetch } = at('/sales/customer-po/:id', <CustomerPoPage />, '/sales/customer-po/po1', [perm('customer-pos', 'VRWUD')], [
+      ['GET', '/api/customer-pos/po1', draft], ['PUT', '/api/customer-pos/po1', draft],
+    ]);
+    const item1 = await screen.findByRole('combobox', { name: 'Item 1' });
+    await waitFor(() => expect(item1).toHaveValue('fg'));
+    // 4500 + 5% and 280 + 18%, each line rounded.
+    expect(screen.getByRole('table', { name: 'Items' })).toHaveTextContent('₹5,055.40');
+    expect(within(item1).getByRole('option', { name: 'RM-1 · Brass rod (line 2)' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
+    expect(within(item1).getByRole('option', { name: 'RM-1 · Brass rod' })).toBeEnabled();
+    await userEvent.selectOptions(item1, 'rm');
+    expect(screen.getByRole('spinbutton', { name: 'Rate 1' })).toHaveValue(60);       // not the valve's 450
+    expect(screen.getByRole('spinbutton', { name: 'GST 1' })).toHaveValue(18);        // not 5
+    expect(screen.getByRole('spinbutton', { name: 'Quantity 1' })).toHaveValue(10);   // the quantity stays
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Add item' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Item 2' }), 'fg');
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Rate 2' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Rate 2' }), '480');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved');
+    expect(body(fetch, 'PUT', '/api/customer-pos/po1').lines).toEqual([
+      { productId: 'rm', quantity: 10, rate: 60, taxRate: 18 },
+      { productId: 'fg', quantity: 1, rate: 480, taxRate: 18 },
+    ]);
   });
 
   it('a confirmed P.O. links to production and invoicing and shows its documents', async () => {
@@ -117,6 +161,118 @@ describe('Customer P.O. screens', () => {
     expect(screen.getByRole('button', { name: 'Cancel P.O.' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'WO-00001' })).toHaveAttribute('href', '/production/work-orders/w1');
+  });
+
+  it('an approver authorizes a pending P.O. here, which confirms it', async () => {
+    const pending = po({ status: 'Draft', approvalStatus: 'Pending', approvedBy: null, approvedAt: null, workOrders: [] });
+    let current = pending;
+    const { fetch } = at('/sales/customer-po/:id', <CustomerPoPage />, '/sales/customer-po/po1',
+      [perm('customer-pos', 'VRWU'), perm('authorisation', 'VRU'), perm('work-orders', 'VRW')], [
+        ['GET', '/api/customer-pos/po1', () => current],
+        ['POST', '/api/approvals/customer-po/po1/approve', () => { current = po(); return { type: 'customer-po', id: 'po1', number: 'CPO-00001', approvalStatus: 'Authorized' }; }],
+      ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Authorize' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Authorized and confirmed');
+    expect(calls(fetch)).toContain('POST /api/approvals/customer-po/po1/approve');
+    expect(screen.getByRole('link', { name: 'Produce line 1' })).toBeInTheDocument();
+    expect(screen.getByText(/Authorized by Demo Admin/)).toBeInTheDocument();
+  });
+
+  it('amending a confirmed P.O.: a line with work done keeps its item and quantity floor, a free line is replaced, a reason is required', async () => {
+    const confirmed = po({
+      lines: [
+        { ...po().lines[0], hasDocuments: true },
+        { ...po().lines[0], id: 'l2', lineNo: 2, productId: 'rm', sku: 'RM-1', productName: 'Brass rod', quantity: 4, rate: 70, taxRate: 18,
+          producedQty: 0, invoicedQty: 0, dispatchedQty: 0, toProduce: 4, hasDocuments: false },
+      ],
+    });
+    const held: CustomerPo = { ...confirmed, approvalStatus: 'Pending', amendmentNo: 1 };
+    const { fetch } = at('/sales/customer-po/:id', <CustomerPoPage />, '/sales/customer-po/po1',
+      [perm('customer-pos', 'VRWU'), perm('work-orders', 'VRW'), perm('sales-invoices', 'VRW')], [
+        ['GET', '/api/customer-pos/po1', confirmed], ['PUT', '/api/customer-pos/po1', held],
+      ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Amend' }));
+    expect(screen.getByRole('combobox', { name: 'Customer' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Item 1' })).toBeDisabled();             // produced 6, invoiced 2
+    expect(screen.getByRole('button', { name: 'Remove line 1' })).toBeDisabled();
+    expect(screen.getByRole('spinbutton', { name: 'Quantity 1' })).toHaveAttribute('min', '6');
+    expect(screen.getByText('At least 6 (done)')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create invoice' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel P.O.' })).toBeNull();
+
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Quantity 1' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Quantity 1' }), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Add item' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Item 2' }), 'rm');
+    await userEvent.click(screen.getByRole('button', { name: 'Save amendment' }));
+    expect(calls(fetch)).not.toContain('PUT /api/customer-pos/po1');                     // the reason is required
+    await userEvent.type(screen.getByLabelText('Reason for amendment'), 'Revised P.O. from the customer');
+    await userEvent.click(screen.getByRole('button', { name: 'Save amendment' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Amendment 1 saved. It now waits for authorisation.');
+    expect(body(fetch, 'PUT', '/api/customer-pos/po1')).toMatchObject({
+      customerId: 'c1', amendmentReason: 'Revised P.O. from the customer',
+      lines: [{ productId: 'fg', quantity: 12, rate: 500, taxRate: 18, lineId: 'l1' }, { productId: 'rm', quantity: 1, rate: 60, taxRate: 18 }],
+    });
+    expect(body(fetch, 'PUT', '/api/customer-pos/po1').lines[1]).not.toHaveProperty('lineId');
+    // On hold until authorized: no links to raise documents.
+    expect(screen.getByText(/Amendment 1 waits for authorisation/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Produce line 1' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Amend' })).toBeInTheDocument();
+  });
+
+  it('an approver authorizes a pending amendment; the history says what changed', async () => {
+    const before = { customerPoNo: 'ACME/77', poDate: '2026-11-20', deliveryDate: '2026-12-01', remarks: null, subTotal: 5280, taxTotal: 950.4,
+      grandTotal: 6230.4, lines: [
+        { lineNo: 1, productId: 'fg', sku: 'FG-1', productName: 'Valve', quantity: 10, rate: 500, taxRate: 18, amount: 5000, taxAmount: 900 },
+        { lineNo: 2, productId: 'rm', sku: 'RM-1', productName: 'Brass rod', quantity: 4, rate: 70, taxRate: 18, amount: 280, taxAmount: 50.4 }] };
+    const after = { ...before, deliveryDate: '2026-12-15', subTotal: 5760, taxTotal: 1036.8, grandTotal: 6796.8, lines: [
+      { ...before.lines[0], quantity: 12, rate: 480, amount: 5760, taxAmount: 1036.8 }] };
+    const amendment: CustomerPoAmendment = { id: 'a1', amendmentNo: 1, reason: 'Revised P.O.', status: 'Pending', createdBy: 'Demo Lead',
+      createdAt: '2026-11-25T10:00:00Z', decidedBy: null, decidedAt: null, decisionRemarks: null, before, after };
+    expect(amendmentChanges(amendment)).toEqual([
+      'Delivery date 1 Dec 2026 → 15 Dec 2026', 'Line 1 (FG-1): qty 10 → 12, rate ₹500.00 → ₹480.00', 'Line 2 removed: RM-1 × 4',
+      'Total ₹6,230.40 → ₹6,796.80',
+    ]);
+    let current = po({ approvalStatus: 'Pending', amendmentNo: 1, amendments: [amendment] });
+    const { fetch } = at('/sales/customer-po/:id', <CustomerPoPage />, '/sales/customer-po/po1',
+      [perm('customer-pos', 'VRWU'), perm('authorisation', 'VRU'), perm('work-orders', 'VRW')], [
+        ['GET', '/api/customer-pos/po1', () => current],
+        ['POST', '/api/approvals/customer-po/po1/approve', () => {
+          current = po({ amendmentNo: 1, amendments: [{ ...amendment, status: 'Authorized', decidedBy: 'Demo Admin', decidedAt: '2026-11-26T10:00:00Z' }] });
+          return { type: 'customer-po', id: 'po1', number: 'CPO-00001 amendment 1', approvalStatus: 'Authorized' };
+        }],
+      ]);
+    const history = await screen.findByRole('region', { name: 'Amendments' });
+    expect(history).toHaveTextContent('Amendment 1');
+    expect(history).toHaveTextContent('Reason: Revised P.O.');
+    expect(history).toHaveTextContent('Line 2 removed: RM-1 × 4');
+    expect(screen.queryByRole('link', { name: 'Produce line 1' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Authorize' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Amendment 1 authorized');
+    expect(calls(fetch)).toContain('POST /api/approvals/customer-po/po1/approve');
+    expect(screen.getByRole('link', { name: 'Produce line 1' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Amendments' })).toHaveTextContent('Authorized by Demo Admin');
+  });
+
+  it('rejecting asks for a reason, and the author sees it', async () => {
+    const pending = po({ status: 'Draft', approvalStatus: 'Pending', approvedBy: null, approvedAt: null, workOrders: [] });
+    let current = pending;
+    const { fetch } = at('/sales/customer-po/:id', <CustomerPoPage />, '/sales/customer-po/po1',
+      [perm('customer-pos', 'VRWU'), perm('authorisation', 'VRU')], [
+        ['GET', '/api/customer-pos/po1', () => current],
+        ['POST', '/api/approvals/customer-po/po1/reject', () => {
+          current = { ...pending, approvalStatus: 'Rejected', approvedBy: 'Demo Admin', approvalRemarks: 'Rate not agreed' };
+          return { type: 'customer-po', id: 'po1', number: 'CPO-00001', approvalStatus: 'Rejected' };
+        }],
+      ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    await userEvent.type(screen.getByLabelText('Reason for rejecting'), 'Rate not agreed');
+    await userEvent.click(screen.getByRole('button', { name: 'Reject P.O.' }));
+    expect(await screen.findByRole('note')).toHaveTextContent('Rejected by Demo Admin: Rate not agreed');
+    expect(body(fetch, 'POST', '/api/approvals/customer-po/po1/reject')).toEqual({ reason: 'Rate not agreed' });
+    expect(screen.queryByRole('button', { name: 'Authorize' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeInTheDocument();
   });
 
   it('without production and invoice rights there are no links to raise them', async () => {
@@ -268,6 +424,67 @@ describe('Sales invoice screens', () => {
     const tax = await screen.findByRole('table', { name: 'Tax summary' });
     expect(within(tax).getByRole('columnheader', { name: 'IGST' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Tax invoice' })).not.toHaveTextContent('DRAFT');
+  });
+
+  it('an issued invoice offers a credit note and lists the ones raised on it', async () => {
+    const issued = invoice({ status: 'Submitted', creditNotes: [{ id: 'cn1', number: 'CN/001/2026-27', status: 'Submitted', date: '2026-11-25',
+      amount: 1180, detail: 'Sales Return · Damaged' }] });
+    at('/sales/invoices/:id', <SalesInvoicePage />, '/sales/invoices/i1', [perm('sales-invoices', 'VRWUD'), perm('credit-notes', 'VRW')], [
+      ['GET', '/api/sales-invoices/i1', issued], ['GET', '/api/customer-pos/po1', po()],
+    ]);
+    expect(await screen.findByRole('link', { name: 'Credit note' })).toHaveAttribute('href', '/sales/credit-notes/new?customerId=c1&invoiceId=i1');
+    const list = screen.getByRole('region', { name: 'Credit notes' });
+    expect(within(list).getByRole('link', { name: 'CN/001/2026-27' })).toHaveAttribute('href', '/sales/credit-notes/cn1');
+    expect(list).toHaveTextContent('Sales Return · Damaged');
+  });
+
+  const usd = { id: 'u1', code: 'USD', name: 'US Dollar', symbol: '$', isActive: true, latestRate: 83.25, latestRateDate: '2026-11-20' };
+  it('an export invoice: currency rate from the master, rupee rate = foreign rate × exchange rate, no GST under LUT', async () => {
+    const { fetch } = at('/sales/invoices/:id', <SalesInvoicePage />, '/sales/invoices/new?type=Export', [perm('sales-invoices', 'VRWUD')], [
+      ['GET', '/api/sales/lookups/open-pos*', []],
+      ['GET', '/api/currencies/rate*', { code: 'USD', date: '2026-11-22', rate: 83.25, rateDate: '2026-11-20' }],
+      ['GET', '/api/currencies*', [usd]],
+      ['POST', '/api/sales-invoices', invoice({ invoiceType: 'Export' })], ['GET', '/api/sales-invoices/i1', invoice()],
+    ]);
+    expect(await screen.findByRole('heading', { name: 'New export invoice' })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Customer' }), 'c1');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Issue from store' }), 's1');
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Currency' }), 'USD');
+    await waitFor(() => expect(screen.getByRole('spinbutton', { name: /Exchange rate/ })).toHaveValue(83.25));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Destination country' }), 'Germany');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Item 1' }), 'fg');
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Quantity 1' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Quantity 1' }), '2');
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Foreign rate 1' }), '10');
+    const table = screen.getByRole('table', { name: 'Items' });
+    expect(table).toHaveTextContent('₹832.50');                                    // 10 × 83.25
+    expect(table).toHaveTextContent('₹1,665.00');                                  // two of them, no GST
+    expect(screen.queryByRole('spinbutton', { name: 'GST 1' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(calls(fetch)).toContain('POST /api/sales-invoices'));
+    expect(body(fetch, 'POST', '/api/sales-invoices')).toMatchObject({
+      customerId: 'c1', lines: [{ productId: 'fg', quantity: 2, rate: 832.5, foreignRate: 10 }],
+      export: { currencyCode: 'USD', exchangeRate: 83.25, taxMode: 'LUT', destinationCountry: 'Germany' },
+    });
+  });
+
+  it('prints an export invoice with the currency, the LUT declaration and the total in that currency', async () => {
+    const exp = invoice({
+      status: 'Submitted', interState: true, invoiceType: 'Export', taxTotal: 0, grandTotal: 1665, subTotal: 1665, taxSummary: [{ taxRate: 0, taxable: 1665, tax: 0 }],
+      lines: [{ ...invoice().lines[0], quantity: 2, rate: 832.5, foreignRate: 10, amount: 1665, taxRate: 0, taxAmount: 0, total: 1665 }],
+      export: { currencyCode: 'USD', exchangeRate: 83.25, taxMode: 'LUT', portOfLoading: 'Nhava Sheva', portOfDischarge: 'Hamburg',
+        destinationCountry: 'Germany', shippingBillNo: 'SB-1', shippingBillDate: '2026-11-23', foreignTaxable: 20, foreignTotal: 20 },
+    });
+    at('/sales/invoices/:id/print', <InvoicePrintPage />, '/sales/invoices/i1/print', [perm('sales-invoices', 'VR')], [
+      ['GET', '/api/sales-invoices/i1/print', { company: { name: 'Maker Ltd', address: null, state: 'Maharashtra', phone: null, email: null, taxId: null }, invoice: exp }],
+    ]);
+    const doc = await screen.findByRole('article', { name: 'Tax invoice' });
+    expect(doc).toHaveTextContent('Export Invoice');
+    expect(doc).toHaveTextContent('USD @ ₹83.25');
+    expect(doc).toHaveTextContent('Port of discharge: Hamburg');
+    expect(doc).toHaveTextContent('Total in USD20.00');
+    expect(doc).toHaveTextContent('under Letter of Undertaking without payment of IGST');
+    expect(within(screen.getByRole('table', { name: 'Invoice lines' })).getByRole('columnheader', { name: 'Rate (USD)' })).toBeInTheDocument();
   });
 });
 

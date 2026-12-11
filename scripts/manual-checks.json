@@ -167,6 +167,241 @@
     ]
   },
   {
+    "screen": "Vendors",
+    "login": "admin@demo.com, then lead@demo.com and staff@demo.com",
+    "url": "http://localhost:5173/master/vendors",
+    "checks": [
+      {
+        "title": "Add a vendor with tax and bank details",
+        "steps": ["Open Master › Vendors › Vendors", "Click Add vendor", "Fill Name, City, GSTIN, PAN abcde1234f, Account number and IFSC hdfc0001234", "Click Save"],
+        "expect": "The form closes and the list is searched for the new name, showing its row with City, GSTIN and '30 days'.",
+        "auto": "DataPages.test.tsx › Vendors screen; VendorTests; e2e screens.spec.ts › Vendors"
+      },
+      {
+        "title": "Invalid PAN / IFSC are refused",
+        "steps": ["Add vendor", "Enter PAN 12345ABCDE or IFSC HDFC1001234", "Click Save"],
+        "expect": "The browser points at the field ('Like ABCDE1234F' / 'Like HDFC0001234') and nothing is saved.",
+        "auto": "VendorTests › Invalid vendor details are rejected"
+      },
+      {
+        "title": "Edit keeps the details",
+        "steps": ["Click Edit on the vendor", "Change Phone", "Save"],
+        "expect": "PAN and IFSC show upper-case; the row shows the new phone.",
+        "auto": "DataPages.test.tsx › edits a vendor with PUT"
+      },
+      {
+        "title": "Search",
+        "steps": ["Type a city or part of a GSTIN in Search"],
+        "expect": "Only matching vendors are listed (name, contact, city or GSTIN).",
+        "auto": "VendorTests › Vendors search by name city or gstin"
+      },
+      {
+        "title": "Rights per role",
+        "steps": ["Sign in as lead@demo.com (Manager) and open Vendors", "Sign in as staff@demo.com and open /master/vendors"],
+        "expect": "Manager can add and edit but sees no Delete; staff gets 'No access' and no Vendors in the menu.",
+        "auto": "VendorTests › Manager adds and edits; User role has no vendor access; e2e › Master screens are blocked"
+      }
+    ]
+  },
+  {
+    "screen": "Purchase orders & Authorisation",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/purchase/orders",
+    "checks": [
+      {
+        "title": "Raise a purchase order",
+        "steps": ["As the Manager open Purchase & Subcontract › Orders › Purchase Orders", "New purchase order: pick a vendor, two items, a discount on one, freight 100", "Save"],
+        "expect": "Number PO/001/2026-27 style (per financial year); approval Pending; payment terms prefilled from the vendor; totals show taxable total, GST (freight taxed at the highest item rate) and round off.",
+        "auto": "PurchaseOrderTests › Order is numbered per financial year; PurchasePages.test.tsx › creates an order"
+      },
+      {
+        "title": "Managers can't authorise",
+        "steps": ["Still as the Manager open Planning › Approvals › Authorisation"],
+        "expect": "The order is listed, but there are no Authorize / Reject buttons and a hint explains why.",
+        "auto": "PurchaseOrderTests › Managers raise orders and see approvals but only admins authorise"
+      },
+      {
+        "title": "Reject, edit, resubmit",
+        "steps": ["As admin@demo.com click Reject on the order in Authorisation, give a reason", "As the Manager open the order, change a rate, Save"],
+        "expect": "The order shows the rejection reason; after saving it is Pending again and back in Authorisation.",
+        "auto": "PurchaseOrderTests › A rejected order is edited and goes back for approval"
+      },
+      {
+        "title": "Authorise locks the order",
+        "steps": ["As admin@demo.com click Authorize", "Open the order"],
+        "expect": "Approval Authorized with name and date; no Save or Delete; Received / Pending columns appear; CGST+SGST (same state) or IGST (other state).",
+        "auto": "PurchaseOrderTests › Authorising locks the order; e2e screens.spec.ts › Purchase order"
+      },
+      {
+        "title": "Cancel and vendor protection",
+        "steps": ["Click Cancel order and confirm", "Try to delete the vendor in Master › Vendors"],
+        "expect": "The order is Cancelled; deleting the vendor is refused because it has purchase orders.",
+        "auto": "PurchaseOrderTests › A vendor with orders cannot be deleted"
+      }
+    ]
+  },
+  {
+    "screen": "Goods received notes",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/purchase/grn",
+    "checks": [
+      {
+        "title": "Receive part of an authorized order",
+        "steps": ["Open an authorized purchase order and click Receive goods", "Lower one quantity, enter the vendor's DC no. and vehicle no.", "Save draft, then Submit"],
+        "expect": "Number GRN/001/2026-27 style; only pending lines are offered, prefilled with the pending quantity; after Submit the order shows the GRN under Goods received and lower Pending.",
+        "auto": "GoodsReceiptTests › Receipts raise received quantities; e2e screens.spec.ts › Goods received note"
+      },
+      {
+        "title": "Over-receipt is refused",
+        "steps": ["Make two draft GRNs that together exceed what is pending", "Submit both"],
+        "expect": "The second submit says 'Only N more of <item> can be received' and changes nothing.",
+        "auto": "GoodsReceiptTests › More than is pending is refused on save and again on submit"
+      },
+      {
+        "title": "Order completes, cancel reopens it",
+        "steps": ["Receive everything that is pending", "As admin cancel that GRN"],
+        "expect": "The order turns Completed, then Pending again with the quantities back as pending.",
+        "auto": "GoodsReceiptTests › Cancelling a receipt reopens a completed order"
+      },
+      {
+        "title": "Short close",
+        "steps": ["On a partly received order with a draft GRN click Short close", "Delete the draft and Short close again"],
+        "expect": "First refused naming the draft GRN; then Short Closed and Receive goods disappears.",
+        "auto": "GoodsReceiptTests › Short close needs a partial receipt and no drafts"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As the Manager open a submitted GRN", "As staff@demo.com open /purchase/grn"],
+        "expect": "Manager sees no Cancel GRN button; staff gets 'No access'.",
+        "auto": "GoodsReceiptTests › Managers receive and submit but cannot cancel"
+      }
+    ]
+  },
+  {
+    "screen": "Incoming inspection & store credit notes",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/inspection/incoming",
+    "checks": [
+      {
+        "title": "Inspect a submitted GRN",
+        "steps": ["Submit a GRN", "Open Inspection › Incoming Inspection; the GRN is listed under To inspect", "Lower Accepted on one line, enter a reason, Save inspection"],
+        "expect": "Rejected = received − accepted; saving without a reason is refused; the GRN moves to Inspected and its screen shows Accepted / Rejected / In stores.",
+        "auto": "StoreCreditNoteTests › Inspection records accepted and rejected quantities; e2e screens.spec.ts › Inspection and store credit note"
+      },
+      {
+        "title": "Credit accepted material to a store",
+        "steps": ["On the inspected GRN click Credit to store", "Keep the default store, Save draft, then Submit"],
+        "expect": "Number SCN/001/2026-27 style; only the accepted quantity is offered, at the PO rate after discount; after Submit Stock Position shows the items in that store and the stock ledger has a Store Credit Note row.",
+        "auto": "StoreCreditNoteTests › Credit note takes accepted material into stock at the po rate after discount"
+      },
+      {
+        "title": "A live credit note locks the GRN",
+        "steps": ["With a draft or submitted SCN, try to change the inspection", "As admin try to cancel the GRN"],
+        "expect": "The inspection is read-only with a note naming the SCN; GRN cancel says to cancel (or delete) the SCN first. After cancelling the SCN (stock goes back out) both work again.",
+        "auto": "StoreCreditNoteTests › A live credit note blocks grn cancel and re inspection"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As lead@demo.com (Manager) submit an SCN", "As staff@demo.com (User) open /inspection/incoming and /purchase/store-credit-notes"],
+        "expect": "Managers inspect and credit but see no Cancel note; Users get No access.",
+        "auto": "StoreCreditNoteTests › Managers inspect and credit but cannot cancel and users have no access"
+      }
+    ]
+  },
+  {
+    "screen": "Purchase bills",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/purchase/bills",
+    "checks": [
+      {
+        "title": "Book a vendor invoice from a GRN",
+        "steps": ["Open an inspected GRN and click Make bill", "Enter the vendor's invoice no. and date, change one rate, add freight", "Save draft, then Submit"],
+        "expect": "Number PB/001/2026-27 style; only that GRN's accepted quantities are filled in; a changed rate shows the P.O. rate under it; totals match the order maths (GST on freight at the highest item rate, rounded to the rupee); due date = invoice date + the vendor's payment terms when left blank; the GRN lists the bill and shows Billed.",
+        "auto": "PurchaseBillTests › A bill books the vendor invoice against accepted quantities; e2e screens.spec.ts › Purchase bill"
+      },
+      {
+        "title": "No double billing",
+        "steps": ["Make two drafts that together bill more than was accepted, submit both", "Make another bill with the same vendor invoice number"],
+        "expect": "The second submit says 'Only N more of <item> can be billed'; the repeated invoice number says it is already booked on PB/…, until that bill is cancelled.",
+        "auto": "PurchaseBillTests › More than is accepted is refused…; A vendor invoice is booked once until its bill is cancelled"
+      },
+      {
+        "title": "A live bill locks the GRN",
+        "steps": ["With a draft or submitted bill on a GRN, try to change its inspection or (as admin) cancel the GRN"],
+        "expect": "Both are refused naming the bill; after cancelling (or deleting) the bill they work again.",
+        "auto": "PurchaseBillTests › A live bill blocks grn cancel and re inspection"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As lead@demo.com (Manager) submit a bill", "As staff@demo.com (User) open /purchase/bills"],
+        "expect": "Managers book and submit but see no Cancel bill; Users get No access.",
+        "auto": "PurchaseBillTests › Managers book and submit but cannot cancel and users have no access"
+      }
+    ]
+  },
+  {
+    "screen": "Debit notes",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/purchase/debit-notes",
+    "checks": [
+      {
+        "title": "Return rejected material",
+        "steps": ["Inspect a GRN with some quantity rejected", "On the GRN click Return rejected", "Enter a reason, Save draft, then Submit"],
+        "expect": "Number DN/001/2026-27 style; only that GRN's rejected, not yet returned quantity is filled in at the PO rate, discount and GST; the GRN shows Returned and lists the note. No stock moves.",
+        "auto": "DebitNoteTests › A rejection note returns rejected quantity at the po rate; e2e screens.spec.ts › Debit note"
+      },
+      {
+        "title": "Debit a rate difference on a bill",
+        "steps": ["Open a submitted purchase bill and click Debit note", "Enter the difference per unit and a reason, Save draft, then Submit"],
+        "expect": "The billed quantity is filled in; no discount applies to the difference, GST follows the bill line; a difference above the billed rate, or more than the bill line's amount left, is refused. The bill lists the note.",
+        "auto": "DebitNoteTests › A rate difference note debits part of a bill and never more than billed"
+      },
+      {
+        "title": "Live notes lock their documents",
+        "steps": ["With a draft or submitted Rejection note, try to re-inspect or cancel the GRN", "With a Rate Difference note, try to cancel the bill"],
+        "expect": "Refused, naming the note; after deleting / cancelling the note it works.",
+        "auto": "DebitNoteTests › Live notes lock their grn and bill"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As lead@demo.com (Manager) submit a debit note", "As staff@demo.com (User) open /purchase/debit-notes"],
+        "expect": "Managers raise and submit but see no Cancel note; Users get No access.",
+        "auto": "DebitNoteTests › Managers raise and submit but cannot cancel and users have no access"
+      }
+    ]
+  },
+  {
+    "screen": "Subcontract orders & challans",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/purchase/subcontract-challans",
+    "checks": [
+      {
+        "title": "Send material against a subcontract order",
+        "steps": ["Raise a purchase order of type Subcontract (Subcontract Orders › New subcontract order) and authorize it", "On the order click Send material", "Pick the processed item it is for, a material and a quantity, Save draft, then Submit"],
+        "expect": "Number SC/001/2026-27 style; the material leaves the chosen store at its valuation rate (Stock Ledger shows a Subcontract Challan row linking back); more than the store holds is refused and the challan stays a draft.",
+        "auto": "SubcontractTests › Material goes out and its value comes back in the processed item; e2e screens.spec.ts › Subcontract"
+      },
+      {
+        "title": "Material value goes into the processed item",
+        "steps": ["Open Subcontract Orders › the order", "Receive the processed goods (GRN), inspect them and raise a Store Credit Note"],
+        "expect": "The order shows the material sent per processed item and Material / unit; the SCN rate = processing rate + material / unit.",
+        "auto": "SubcontractTests › Material goes out and its value comes back in the processed item"
+      },
+      {
+        "title": "Cancelling and the order",
+        "steps": ["Try to cancel the order while a challan is draft or submitted", "Cancel the submitted challan, then cancel the order", "After goods were received back, try to cancel a challan"],
+        "expect": "The order cancel is refused naming the challan; a cancelled challan puts the material back into the store; once processed goods are received a challan cancel is refused (cancel the GRN first).",
+        "auto": "SubcontractTests › Cancelling puts the material back and frees the order"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As lead@demo.com (Manager) submit a challan", "As staff@demo.com (User) open /purchase/subcontract-challans and /purchase/subcontract-orders"],
+        "expect": "Managers raise and submit but see no Cancel challan; Users get No access.",
+        "auto": "SubcontractTests › Rights follow the subcontract pages"
+      }
+    ]
+  },
+  {
     "screen": "Items",
     "login": "admin@demo.com",
     "url": "http://localhost:5173/master/items",
@@ -188,6 +423,121 @@
         "steps": ["Delete an item that is on a P.O. or invoice", "Edit it and untick Active"],
         "expect": "Delete is refused (\"Deactivate it instead\"); an inactive item is greyed out and no longer offered on new documents.",
         "auto": "SalesFlowTests › inactive items leave the pickers"
+      }
+    ]
+  },
+  {
+    "screen": "Categories and HSN / SAC Codes",
+    "login": "admin@demo.com, then lead@demo.com (Manager) and staff@demo.com",
+    "url": "http://localhost:5173/master/categories",
+    "checks": [
+      {
+        "title": "Categories follow their items",
+        "steps": [
+          "Open Master › Inventory › Categories (the demo data starts with Electronics, Furniture, Stationery, Apparel and their item counts)",
+          "On an item type a new category, e.g. castings; on another item type Castings",
+          "Rename the category here, then open Items",
+          "Make it inactive and try to give it to a third item; try Delete"
+        ],
+        "expect": "The new name appears in Categories once (the second item takes the first spelling) with 2 items; after the rename both items show the new name; an inactive category stays on its items but is refused for others and is no longer suggested; a category with items has no Delete.",
+        "auto": "ItemMasterTests › Items_fill_the_category_master; ItemMasterPages.test.tsx; e2e screens.spec.ts › Categories and HSN"
+      },
+      {
+        "title": "HSN / SAC codes bring the GST rate",
+        "steps": [
+          "Open Master › Inventory › HSN / SAC Codes; Add code 7318 (kind From the code), GST 12, description Screws, bolts",
+          "On an item pick 7318 from the HSN / SAC suggestions; type 998898 on another",
+          "Edit 7318: GST 18, tick Apply the new GST % to its items; check the item",
+          "Type 73AB as an item's code"
+        ],
+        "expect": "Picking 7318 sets the item's GST % to 12; 998898 is added to the master as SAC at the item's GST; after applying, the item's GST is 18; 73AB is refused (4 to 8 digits). Codes with items can't be deleted; search finds codes by number or description.",
+        "auto": "ItemMasterTests › Hsn_codes_carry_the_gst_rate; ItemMasterPages.test.tsx"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As lead@demo.com open both screens", "As staff@demo.com open both screens"],
+        "expect": "The Manager adds and edits but has no Delete; staff only read the lists.",
+        "auto": "ItemMasterTests › Rights_and_tenancy"
+      }
+    ]
+  },
+  {
+    "screen": "Materials and Processes",
+    "login": "admin@demo.com, then lead@demo.com (Manager) and staff@demo.com",
+    "url": "http://localhost:5173/master/materials",
+    "checks": [
+      {
+        "title": "Material grades on items",
+        "steps": [
+          "Open Master › Engineering › Materials; Add grade en8 (Name Medium carbon steel, Standard IS 1570, Density 7.85)",
+          "Open Items, edit a raw material and pick EN8 · Medium carbon steel as its Material",
+          "Back in Materials make EN8 inactive; edit that item again and another item"
+        ],
+        "expect": "The grade is saved upper-case (EN8) with 1 item; the item keeps its inactive grade (shown as EN8 · inactive) but other items can't pick it; a grade with items has no Delete.",
+        "auto": "EngineeringMasterTests › Materials_are_named_on_items_and_protected_while_in_use; EngineeringPages.test.tsx; e2e screens.spec.ts › Engineering"
+      },
+      {
+        "title": "Processes and their rate",
+        "steps": [
+          "Open Master › Engineering › Processes; Add TURN (CNC turning, In-house, ₹600 / hour) and HT (Heat treatment, Subcontract, ₹0)",
+          "Use TURN on a BOM (next screen), then come back"
+        ],
+        "expect": "Both are listed with kind and rate; TURN shows 1 BOM and has no Delete.",
+        "auto": "EngineeringMasterTests › Processes_have_a_kind_and_an_hourly_rate; EngineeringPages.test.tsx"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As lead@demo.com open both screens", "As staff@demo.com open both screens"],
+        "expect": "The Manager adds and edits but has no Delete; staff only read the lists.",
+        "auto": "EngineeringMasterTests › Rights_and_tenancy"
+      }
+    ]
+  },
+  {
+    "screen": "Bills of Materials",
+    "login": "admin@demo.com, then staff@demo.com",
+    "url": "http://localhost:5173/production/bom",
+    "checks": [
+      {
+        "title": "A costed BOM, activated",
+        "steps": [
+          "New BOM for a Finished Good item; component a raw material with standard cost ₹50, quantity 0.5, scrap 10 %",
+          "Add step TURN (₹600 / hour), set-up 30 min, cycle 5 min; watch Estimated cost; Save draft",
+          "Activate"
+        ],
+        "expect": "Materials ₹27.50 (0.5 × 1.1 × 50), Processes ₹350.00 ((30 + 5 × 1) × 600 / 60), batch ₹377.50; after Activate the heading shows rev. 1 and the list Active. A raw material can't be the BOM item; the item itself, a duplicate or an inactive item can't be a component.",
+        "auto": "BomTests › Revisions_are_costed_and_one_is_active_at_a_time; BomPages.test.tsx; e2e screens.spec.ts › Engineering"
+      },
+      {
+        "title": "Revisions",
+        "steps": [
+          "On the active BOM press New revision, change the quantity to 0.6, Save draft, Activate",
+          "Open the BOM list filtered on Obsolete; open revision 1 and press New revision; then open revision 2 and press New revision again"
+        ],
+        "expect": "Revision 2 becomes Active and revision 1 Obsolete (only one active per item); revision 1 is copied into draft revision 3; an active or obsolete revision can't be edited; a second draft for the same item is refused.",
+        "auto": "BomTests › Revisions_are_costed_and_one_is_active_at_a_time"
+      },
+      {
+        "title": "No item inside its own tree",
+        "steps": [
+          "Activate a BOM for semi-finished item A with component B, then a BOM for B with component A, and try to activate it"
+        ],
+        "expect": "Refused: A would be inside its own tree.",
+        "auto": "BomTests › Bad_boms_are_refused_including_an_item_inside_its_own_tree"
+      },
+      {
+        "title": "Work order fills from the BOM",
+        "steps": [
+          "New work order for the BOM item, quantity 3; press Fill from BOM"
+        ],
+        "expect": "Materials are replaced by the BOM's: 0.5 × 1.1 × 3 = 1.65, rounded up to 2 (it asks first when materials are already entered); an item without an active BOM says so and keeps the materials.",
+        "auto": "BomPages.test.tsx › replaces the materials with the active BOM's; e2e screens.spec.ts › Engineering"
+      },
+      {
+        "title": "Rights",
+        "steps": ["As staff@demo.com open Bills of Materials"],
+        "expect": "Staff read BOMs but have no New BOM, Activate, New revision or Delete.",
+        "auto": "BomTests › Rights_and_tenancy; BomPages.test.tsx"
       }
     ]
   },
@@ -521,21 +871,268 @@
     ]
   },
   {
+    "screen": "Checklists",
+    "login": "manager@demo.com (Admin), then staff@demo.com",
+    "url": "http://localhost:5173/master/checklists",
+    "checks": [
+      {
+        "title": "Standard questions and editing",
+        "steps": [
+          "Master › General › Checklists; for each of Feasibility, Contract Review and Risk Analysis click Add standard questions",
+          "Add a question, edit its order, deactivate one, delete one",
+          "Sign in as staff@demo.com and open the page"
+        ],
+        "expect": "Each checklist gets its standard questions once (the button disappears); a deactivated question is no longer asked on new documents but stays on documents that answered it; the User sees the questions with no Add, Edit or Delete.",
+        "auto": "CrmTests › Checklists rights and tenancy; CrmPages.test.tsx › Checklists master"
+      }
+    ]
+  },
+  {
+    "screen": "Leads",
+    "login": "lead@demo.com (Manager)",
+    "url": "http://localhost:5173/sales/leads",
+    "checks": [
+      {
+        "title": "Follow up and convert",
+        "steps": [
+          "New lead: company, contact, city, source, next follow-up yesterday or today; Save",
+          "Tick Follow-up due on the list",
+          "Open the lead, Convert to customer (new customer), then New enquiry",
+          "On another lead, Convert and link to an existing customer; on a third, Mark lost with a reason"
+        ],
+        "expect": "Number LD/001/2026-27 style; a due follow-up is flagged and filtered; converting creates the customer in Master › Customers (refused if one with that name exists) and opens an enquiry for it; a converted or lost lead can't be edited; Lost shows the reason.",
+        "auto": "CrmTests › Leads follow ups lost and linking an existing customer; CrmPages.test.tsx › Leads; e2e sales.spec.ts › lead"
+      }
+    ]
+  },
+  {
+    "screen": "Customer Enquiries",
+    "login": "lead@demo.com (Manager)",
+    "url": "http://localhost:5173/sales/enquiries",
+    "checks": [
+      {
+        "title": "Enquiry and feasibility study",
+        "steps": [
+          "New enquiry: customer, their RFQ no., one item from the master with a target rate, one described item; Save",
+          "In Feasibility study answer every question (one No: try to record without a remark, then add it), choose Feasible, Record feasibility",
+          "Change a quantity and Save"
+        ],
+        "expect": "Number EN/001/2026-27 style; Record feasibility stays disabled until every question is answered and every No has a remark; after recording, Make quotation appears; changing what is asked sets feasibility back to Pending (record it again). Not Feasible needs remarks and offers no quotation.",
+        "auto": "CrmTests › A lead becomes a customer whose feasible enquiry is quoted; CrmPages.test.tsx › Customer enquiries"
+      },
+      {
+        "title": "Quotation from the enquiry, then regret",
+        "steps": [
+          "On a feasible enquiry click Make quotation, Save",
+          "Open the enquiry again, then delete the quotation",
+          "Regret the enquiry with a reason"
+        ],
+        "expect": "The quotation starts with the enquiry's customer (locked), its master items at the target rate and its RFQ no., notes the described items and links back to the enquiry; the enquiry shows Quoted and lists the quotation; deleting the quotation makes it Open again; Regretted shows the reason and nothing can be edited.",
+        "auto": "CrmTests; CrmPages.test.tsx › Quotation from an enquiry; e2e sales.spec.ts › lead"
+      }
+    ]
+  },
+  {
+    "screen": "Quotations",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/sales/quotations",
+    "checks": [
+      {
+        "title": "Raise and authorize a quotation",
+        "steps": ["As the Manager: New quotation, customer, item × 10, enquiry ref., valid until; Save", "As admin@demo.com authorize it (on the quotation or in Planning › Authorisation)"],
+        "expect": "Number QT/001/2026-27 style; rate and GST come from the item; it waits for authorisation (the Manager sees no Authorize); after Authorize it can't be edited or deleted.",
+        "auto": "QuotationTests › A quotation is authorized then won by a customer po; QuotationPages.test.tsx"
+      },
+      {
+        "title": "Won and lost",
+        "steps": ["On an authorized quotation click Make customer P.O., enter their P.O. no., Save draft", "Delete that draft P.O.", "Mark the quotation lost with a reason"],
+        "expect": "The P.O. is filled in from the quotation and links to it; the quotation shows Won and lists the P.O.; deleting the draft P.O. makes it Open again; Lost shows the reason and no P.O. can be made from it. Past Valid until an open quotation shows Expired.",
+        "auto": "QuotationTests; e2e sales.spec.ts › quotation"
+      }
+    ]
+  },
+  {
+    "screen": "Proforma Invoices",
+    "login": "lead@demo.com (Manager), then admin@demo.com",
+    "url": "http://localhost:5173/sales/proforma-invoices",
+    "checks": [
+      {
+        "title": "Proforma from a confirmed P.O.",
+        "steps": [
+          "On a confirmed Customer P.O. click Proforma invoice",
+          "Check the quantities (what is still to invoice), rates and GST come from the P.O.; set Advance % 30, valid until, payment terms; Save draft",
+          "Issue it, then Print",
+          "Open the P.O.: try Cancel P.O.",
+          "As admin@demo.com cancel the proforma, then the P.O."
+        ],
+        "expect": "Number PI/001/2026-27 style; totals and the advance (rounded to the rupee) match the print; the print says Proforma Invoice, not a tax invoice, with CGST/SGST or IGST by state and DRAFT / CANCELLED watermarks; no stock moves and the P.O.'s invoiced quantities don't change; the P.O. lists its proformas and can't be cancelled while one is draft or issued; the Manager can't cancel (no Delete).",
+        "auto": "ProformaInvoiceTests; ProformaPages.test.tsx; e2e sales.spec.ts › proforma"
+      }
+    ]
+  },
+  {
+    "screen": "Currencies and Export Invoice",
+    "login": "admin@demo.com, then staff@demo.com",
+    "url": "http://localhost:5173/master/currencies",
+    "checks": [
+      {
+        "title": "Currency master and today's rate",
+        "steps": [
+          "Master › General › Currencies: Add currency USD / US Dollar / $",
+          "Try adding USD again, and INR",
+          "Rates: save 83.25 for today, then 83.40 for the same day; try a date in the future"
+        ],
+        "expect": "USD is listed with Rate today 83.40 (the second save replaced the first); a duplicate code and INR are refused; a future date is refused. staff@demo.com sees the list and rates but can't add, edit or delete.",
+        "auto": "ExportInvoiceTests; CurrenciesPage.test.tsx; e2e sales.spec.ts › export invoice"
+      },
+      {
+        "title": "Export invoice under LUT",
+        "steps": [
+          "Sales › Invoices › New export invoice; choose a customer, store and USD",
+          "Check the exchange rate fills in from the master for the invoice date; type the rate in USD on each line",
+          "Fill port of loading / discharge, country, shipping bill; Save draft, Issue, Print",
+          "Repeat with GST = With IGST paid; try deleting USD in the master"
+        ],
+        "expect": "Rupee rate = USD rate × exchange rate; under LUT there is no GST and the print says 'Supply meant for export under Letter of Undertaking without payment of IGST'; with IGST the line GST is charged as IGST. The print is titled Export Invoice, shows the currency @ rate, a Rate (USD) column and Total in USD. The list shows an Export USD tag and filters by Type. USD can't be deleted once on an invoice. Custom print templates don't show export fields yet.",
+        "auto": "ExportInvoiceTests; SalesPages.test.tsx › export invoice; e2e sales.spec.ts › export invoice"
+      }
+    ]
+  },
+  {
+    "screen": "Credit Notes",
+    "login": "admin@demo.com, then lead@demo.com (Manager) and staff@demo.com",
+    "url": "http://localhost:5173/sales/credit-notes",
+    "checks": [
+      {
+        "title": "Sales return from an issued invoice",
+        "steps": [
+          "Open an issued sales invoice and click Credit note",
+          "Check the invoice's returnable quantity is filled in at the invoice rate; return part of it to a store, give a reason, Save draft",
+          "Try a quantity above what is returnable, and a rate above the invoice's",
+          "Submit; open Inventory › Stock Details for the item; Print the note",
+          "Open the invoice and try Cancel invoice; cancel the credit note, then the invoice"
+        ],
+        "expect": "Number CN/001/2026-27 style; too much quantity or rate is refused; on submit the stock goes back into the chosen store (ledger voucher Credit Note at the invoice's cost rate); the print says Credit Note against the invoice with CGST/SGST or IGST and DRAFT / CANCELLED watermarks; the invoice lists the note and can't be cancelled while it is draft or submitted; cancelling the note takes the stock out again.",
+        "auto": "CreditNoteTests; CreditNotePages.test.tsx; e2e sales.spec.ts › credit note"
+      },
+      {
+        "title": "Rate difference and rights",
+        "steps": [
+          "New credit note, kind Rate Difference, the same customer: enter a difference per unit on an invoice line; Save and Submit",
+          "Try crediting more than the line's amount left",
+          "As lead@demo.com open a submitted note; as staff@demo.com open Credit Notes"
+        ],
+        "expect": "No store and no stock movement; GST follows the invoice line; the amount left to credit goes down and more is refused. The Manager can create, edit and submit but has no Cancel note; staff only read.",
+        "auto": "CreditNoteTests › rate difference; CreditNotePages.test.tsx"
+      }
+    ]
+  },
+  {
+    "screen": "Labour Work (job work on customer material)",
+    "login": "admin@demo.com, then lead@demo.com (Manager) and staff@demo.com",
+    "url": "http://localhost:5173/sales/labour-work-orders",
+    "checks": [
+      {
+        "title": "Receive material → return it → bill the labour",
+        "steps": [
+          "Sales & Labour Work › Labour Work › Labour Work Orders › Receive material: customer, their challan no., an item, process, quantity 5, labour rate 40, GST 18 %, SAC 998898",
+          "Save draft, then Receive; open Inventory › Stock Details for the item",
+          "Click Return material: return 3, Save draft, Submit; then a second challan for the remaining 2",
+          "On the first challan click Labour invoice; check 3 × 40 + 18 % = ₹141.60 → ₹142; Save draft, Issue invoice, Print",
+          "Try to cancel the first challan; cancel the invoice, then the challan; open the order"
+        ],
+        "expect": "Numbers LW/001/2026-27, LDC/001/2026-27, LI/001/2026-27 style. The item's stock does not change at any step (it is the customer's material). Returning more than is still with us is refused; after both challans the order is Completed. The print is titled Tax Invoice (Job Work) with the customer's challan no., process and SAC, CGST/SGST or IGST. The challan can't be cancelled while its invoice is live; cancelling it puts the order back to Received with 3 pending.",
+        "auto": "LabourWorkTests; LabourPages.test.tsx; e2e sales.spec.ts › labour work"
+      },
+      {
+        "title": "Rights",
+        "steps": [
+          "As lead@demo.com open a submitted labour challan and a labour invoice",
+          "As staff@demo.com open Labour Work Orders, Labour Delivery Challans and Labour Work Invoices"
+        ],
+        "expect": "The Manager can create, edit and submit all three but has no Cancel buttons. Staff can receive material and return it (no cancel) and has no Labour Work Invoices in the menu (the page is refused).",
+        "auto": "LabourWorkTests › Drafts_rights_and_tenancy"
+      }
+    ]
+  },
+  {
+    "screen": "Delivery Challans",
+    "login": "admin@demo.com",
+    "url": "http://localhost:5173/sales/delivery-challans",
+    "checks": [
+      {
+        "title": "Dispatch part of a P.O. on a challan",
+        "steps": ["Open a confirmed customer P.O. whose item is in stock and click Dispatch", "Reduce the quantity below what is left, enter a vehicle no. and transporter; Save draft", "Submit"],
+        "expect": "Number DC/001/2026-27 style; the form offers what is left to dispatch per P.O. line; after Submit the stock goes down (Stock Ledger row 'Delivery Challan' linking to it), the cost rate shows, and the P.O. shows the Dispatched quantity and lists the challan. Stock Details' Committed drops by the dispatched quantity.",
+        "auto": "DeliveryChallanTests › A challan dispatches and the invoice bills it without moving stock; DeliveryChallanPages.test.tsx"
+      },
+      {
+        "title": "Invoice made from the challan",
+        "steps": ["On the submitted challan click Create invoice", "Change nothing; Save draft and Issue invoice", "Try a direct invoice from the P.O. for more than was never dispatched"],
+        "expect": "The invoice takes the challan's P.O., customer, store (locked) and lines at the P.O. rate; issuing it moves no stock and its cost of goods is the challan's cost; the challan's To invoice falls to 0. A direct P.O. invoice can only bill what no challan has dispatched.",
+        "auto": "DeliveryChallanTests; e2e sales.spec.ts › delivery challan"
+      },
+      {
+        "title": "Cancel guards",
+        "steps": ["Try Cancel challan while an invoice made from it is issued (or a draft one exists)", "Cancel the invoice (or delete the draft), then cancel the challan", "Try Cancel P.O. while a challan is live"],
+        "expect": "Refused with 'Cancel its invoices first' / 'Delete it first'; once free, the goods return to stock and the P.O.'s Dispatched goes back; the P.O. can't be cancelled while a draft or submitted challan exists. A User can raise and submit challans but has no Cancel.",
+        "auto": "DeliveryChallanTests › Cancelling a challan returns the goods…; › Challans need a confirmed po…"
+      }
+    ]
+  },
+  {
     "screen": "Sales flow › Customer P.O.",
     "login": "admin@demo.com",
     "url": "http://localhost:5173/sales/customer-po",
     "checks": [
       {
-        "title": "Raise and confirm a P.O.",
-        "steps": ["Open Sales & Labour Work › Orders › Customer P.O.", "New P.O.: customer, their P.O. no., item × 10", "Check rate and GST come from the item", "Save draft, then Confirm P.O."],
-        "expect": "Number CPO-00001…; totals include GST; after Confirm the lines show Produced / Invoiced / In stock and a Produce link.",
+        "title": "Raise a P.O. and authorize it",
+        "steps": ["Open Sales & Labour Work › Orders › Customer P.O.", "New P.O.: customer, their P.O. no., item × 10", "Check rate and GST come from the item", "Save draft", "In Planning › Authorisation (or on the P.O.) click Authorize"],
+        "expect": "Number CPO-00001…; totals include GST; the draft shows Pending and waits; after Authorize it is Confirmed and the lines show Produced / Invoiced / In stock and a Produce link.",
         "auto": "SalesPages.test.tsx › Customer P.O. screens; SalesFlowTests › Po to production to invoice"
+      },
+      {
+        "title": "Edit a draft with several items",
+        "steps": [
+          "New P.O. with three items (quantities 1, 2, 3); Save draft",
+          "Open the item list of line 1",
+          "Remove line 2; change line 1's quantity and rate; on the last line pick a different item",
+          "+ Add item and pick the item you removed; type a GST % on it; Save draft, then reload the page",
+          "Type a rate with 3 decimals through the API (e.g. 33.333 × 3)"
+        ],
+        "expect": "Items already on another line are greyed out with '(line n)'; a removed item is offered again; a switched item brings its own rate and GST % (the quantity stays); the reloaded P.O. shows exactly the lines, rates and total that were on screen; a 3-decimal rate is stored as 33.33 and the amount is 99.99.",
+        "auto": "SalesFlowTests › A_draft_po_takes_added_removed_and_changed_lines; SalesPages.test.tsx › editing a draft; e2e sales.spec.ts › Customer P.O. with several items"
+      },
+      {
+        "title": "Amend a confirmed P.O.",
+        "steps": [
+          "Authorize a P.O. with two items; complete a work order for 2 of line 1",
+          "Click Amend: try to change line 1's item, remove it, or set its quantity to 1",
+          "Set line 1 to a higher quantity and a new rate, remove line 2, add another item; try Save amendment without a reason, then with one",
+          "Try to raise a work order from the P.O.; look for it in the work order's P.O. list",
+          "In Planning › Authorisation reject 'CPO-… Amd 1' with a reason; Amend again and save; then authorize it",
+          "Open the P.O.: Amendments section; Amend once more and save without changing anything"
+        ],
+        "expect": "The customer can't be changed; line 1 keeps its item, has no Remove and can't go below 2 ('At least 2 (done)'); the reason is required; after saving the heading shows Amendment 1, the P.O. stays Confirmed and Produce / Create invoice / Dispatch disappear, the work order is refused ('waiting for authorisation') and the P.O. isn't offered; a rejected amendment shows the reason and stays on hold; once authorized the links are back and Amendments lists reason, who, decision and each change (quantity, rate, line removed, line added with a new number); saving with no change says 'Nothing was changed'.",
+        "auto": "SalesFlowTests › A_confirmed_po_is_amended_and_the_amendment_authorized_again; SalesPages.test.tsx › amending a confirmed P.O. / an approver authorizes a pending amendment; e2e sales.spec.ts › confirmed Customer P.O. amended"
       },
       {
         "title": "Guards",
         "steps": ["Enter the same customer P.O. no. again for that customer", "Try Cancel P.O. after a work order is completed"],
         "expect": "Duplicate is refused; Cancel is refused while it has work orders or invoices.",
         "auto": "SalesFlowTests › Cancelling a work order…"
+      },
+      {
+        "title": "Approval",
+        "steps": ["As lead@demo.com (Manager) raise a P.O.: no Authorize button, it says it waits for authorisation", "As admin@demo.com click Reject with a reason", "As the author change and save it, then authorize it"],
+        "expect": "Rejected P.O.s show the reason and stay drafts (no work orders or invoices); saving sends it back to Pending; Authorize confirms it.",
+        "auto": "SalesFlowTests › A customer po is confirmed by authorising it; SalesPages.test.tsx › an approver authorizes / rejecting asks for a reason"
+      },
+      {
+        "title": "Contract review and risk analysis",
+        "steps": ["Add the standard Contract Review and Risk Analysis questions in Master › General › Checklists", "On a draft P.O.: no review sections", "Authorize it; in Contract review answer every question, choose Accepted with Deviations (try without remarks), Record", "In Risk analysis answer, choose High (try without remarks), then Low, Record", "Record the contract review again as Not Accepted"],
+        "expect": "Review sections appear only on confirmed P.O.s; Accepted with Deviations, Not Accepted and High need remarks; Risk analysis appears after an accepting review; the list's Review column shows the result and risk; Not Accepted clears the risk analysis; a cancelled or completed P.O. shows them read-only.",
+        "auto": "CrmTests › A confirmed po gets a contract review then a risk analysis; CrmPages.test.tsx › Contract review and risk analysis; e2e sales.spec.ts › contract review"
       }
     ]
   },

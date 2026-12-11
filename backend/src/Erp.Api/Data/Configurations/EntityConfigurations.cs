@@ -132,6 +132,36 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     }
 }
 
+public sealed class VendorConfiguration : IEntityTypeConfiguration<Vendor>
+{
+    public void Configure(EntityTypeBuilder<Vendor> e)
+    {
+        e.ToTable(t => t.HasCheckConstraint("ck_vendors_payment_terms", "payment_terms_days >= 0"));
+        e.Property(x => x.Id).HasDefaultValueSql(Sql.NewUuid);
+        e.Property(x => x.CreatedAt).HasDefaultValueSql(Sql.Now);
+        e.Property(x => x.Name).HasMaxLength(200);
+        e.Property(x => x.ContactPerson).HasMaxLength(100);
+        e.Property(x => x.Email).HasMaxLength(320);
+        e.Property(x => x.Phone).HasMaxLength(30);
+        e.Property(x => x.TaxId).HasMaxLength(20);
+        e.Property(x => x.Pan).HasMaxLength(10);
+        e.Property(x => x.Address).HasMaxLength(500);
+        e.Property(x => x.City).HasMaxLength(100);
+        e.Property(x => x.State).HasMaxLength(100);
+        e.Property(x => x.PostalCode).HasMaxLength(20);
+        e.Property(x => x.Country).HasMaxLength(100);
+        e.Property(x => x.PaymentTermsDays).HasDefaultValue(0);
+        e.Property(x => x.BankName).HasMaxLength(100);
+        e.Property(x => x.BankAccountNo).HasMaxLength(34);
+        e.Property(x => x.BankIfsc).HasMaxLength(11);
+        e.Property(x => x.Notes).HasMaxLength(1000);
+
+        e.HasIndex(x => new { x.OrganizationId, x.Name }).HasDatabaseName("ix_vendors_org_name");
+
+        e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     public void Configure(EntityTypeBuilder<Product> e)
@@ -162,6 +192,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         e.HasIndex(x => new { x.OrganizationId, x.Sku }).IsUnique().HasDatabaseName("ux_products_org_sku");
         e.HasIndex(x => new { x.OrganizationId, x.Category }).HasDatabaseName("ix_products_org_cat");
         e.HasOne(x => x.Uom).WithMany().HasForeignKey(x => x.UomId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Material).WithMany().HasForeignKey(x => x.MaterialId).OnDelete(DeleteBehavior.Restrict);
 
         e.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Cascade);
     }

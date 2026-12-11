@@ -623,6 +623,8 @@ valuation), written for this code base.
 |---|---|---|---|
 | Units of Measure | `/master/uom` | `uom` | NOS, KG, BOX… set on products |
 | Stores | `/master/stores` | `stores` | Warehouses. One is the default (**Main Store**, created automatically) |
+| Categories | `/master/categories` | `categories` | The names items' category is picked from. Items keep the name (`products.category`): a new name typed on an item is added here, a rename is written to the items, an inactive one can't be given to more items, one with items can't be deleted |
+| HSN / SAC Codes | `/master/hsn-codes` | `hsn-codes` | 4–8 digit codes (99… = SAC, services) with their GST %. Picking one on an item fills its GST %; a changed rate can be applied to the items with that code; a code typed on an item is added at the item's GST % |
 | Stock Entries | `/inventory/stock-addition` | `stock-addition` | Receipt / Issue / Transfer documents: Draft → Submitted → Cancelled |
 | Stock Position | `/inventory/stock-position` | `stock-position` | Quantity, valuation rate and value per item and store; low-stock filter |
 | Stock Ledger | `/reports/stock` | `stock-report` | Every movement with the balance and value after it |
@@ -669,9 +671,23 @@ Make-to-order: a customer sends a purchase order, we produce it, then invoice (a
 |---|---|---|---|
 | Items | `/master/items` | `products` | Item master: type (Finished Good / Semi-Finished / Raw Material / Consumable), HSN, GST %, price, standard cost, reorder level, lead time, drawing no., active |
 | Customers | `/master/customers` | `customers` | Billing details: GSTIN, address, state, PIN, contact, payment terms (days) |
-| Customer P.O. | `/sales/customer-po` | `customer-pos` | The customer's order: Draft → **Confirmed** → Completed (all invoiced) / Cancelled |
-| Work Orders | `/production/work-orders` | `work-orders` | Production for a P.O. line (or for stock): Draft → Submitted ("Completed") → Cancelled |
-| Sales Invoices | `/sales/invoices` | `sales-invoices` | Tax invoice, usually from a P.O.: Draft → Submitted ("Issued") → Cancelled; **Print** at `/sales/invoices/{id}/print` |
+| Checklists | `/master/checklists` | `checklists` | Master › General: questions of the feasibility study, contract review and risk analysis; "Add standard questions" seeds a starter set |
+| Currencies | `/master/currencies` | `currencies` | Master › General: foreign currencies (3-letter code, not INR) and their ₹ rate per date ("Currency Today"); export invoices take the latest rate on or before their date |
+| Leads | `/sales/leads` | `leads` | Prospects (`LD/001/2026-27`) with follow-up dates: New → Contacted → Qualified → **Converted** (creates or links a customer) / Lost |
+| Customer Enquiries | `/sales/enquiries` | `enquiries` | What a customer asks a price for (`EN/001/2026-27`; master items or described ones, target rate) + **feasibility study**; Open → Quoted / Regretted |
+| Quotations | `/sales/quotations` | `quotations` | Prices offered (`QT/001/2026-27`), from a feasible enquiry or not; authorized in Planning › Authorisation, then Won (a Customer P.O. made from it) / Lost |
+| Customer P.O. | `/sales/customer-po` | `customer-pos` | The customer's order: Draft (waits for approval) → **Confirmed** when authorized in Planning › Authorisation (then contract review and risk analysis checklists) → Completed (all invoiced) / Cancelled. A confirmed P.O. can be **amended** (reason required): it stays Confirmed but is on hold until Amendment n is authorized again; lines with documents keep their item and can't drop below what is done; each amendment keeps the version it replaced |
+| Materials | `/master/materials` | `materials` | Master › Engineering: material grades (EN8, SS304…) with standard and density; an item names its grade (`products.material_id`); one with items can't be deleted |
+| Processes | `/master/processes` | `processes` | Master › Engineering: operations (TURN, MILL, HT…), In-house or Subcontract, with an hourly rate that costs BOM routings; one on a BOM can't be deleted |
+| Bills of Materials | `/production/bom` | `bill-of-materials` | A Finished / Semi-Finished item's components (decimal qty + scrap %) and routing (process, set-up min per batch, cycle min per unit) for a batch quantity, with an estimated cost (components at standard cost, processes at their rate). Revisions: Draft → **Active** (one per item; activating makes the previous one Obsolete) → Obsolete; *New revision* copies any revision into a draft. An item can't be inside its own tree (checked through active sub-assembly BOMs) |
+| Work Orders | `/production/work-orders` | `work-orders` | Production for a P.O. line (or for stock): Draft → Submitted ("Completed") → Cancelled. **Fill from BOM** sets the materials from the item's active BOM: qty × (1 + scrap %) × WO qty / batch, rounded up |
+| Delivery Challans | `/sales/delivery-challans` | `delivery-challans` | Goods of a confirmed P.O. leave the store (`DC/001/2026-27`): Draft → Submitted → Cancelled; **Create invoice** bills it |
+| Proforma Invoices | `/sales/proforma-invoices` | `proforma-invoices` | Payment request for a confirmed P.O. (`PI/001/2026-27`): P.O. rates and GST, advance %, valid until; Draft → Issued → Cancelled, no stock; **Print** at `/sales/proforma-invoices/{id}/print` |
+| Sales Invoices | `/sales/invoices` | `sales-invoices` | Tax invoice, usually from a P.O.: Draft → Submitted ("Issued") → Cancelled; **Print** at `/sales/invoices/{id}/print`. **New export invoice** (`?type=Export`): currency, exchange rate, LUT (no GST) or IGST, ports, country, shipping bill; lines priced in the currency, ₹ rate = foreign rate × exchange rate |
+| Credit Notes | `/sales/credit-notes` | `credit-notes` | What we owe a customer back on issued invoices (`CN/001/2026-27`): **Sales Return** (goods back into a store at the invoice's cost rate) or **Rate Difference** (no stock); Draft → Submitted → Cancelled; a live note blocks the invoice's cancel; **Print** at `/sales/credit-notes/{id}/print` |
+| Labour Work Orders | `/sales/labour-work-orders` | `labour-work-orders` | Job work: a customer's material received against their challan (`LW/001/2026-27`, the "GRN cum DC"), with the process and labour rate per line; Draft → Received → Completed (all returned) / Cancelled. **No stock moves**: the material stays the customer's |
+| Labour Delivery Challans | `/sales/labour-challans` | `labour-challans` | The worked material going back (`LDC/001/2026-27`) against one labour work order; Draft → Submitted → Cancelled (not while a labour invoice bills it) |
+| Labour Work Invoices | `/sales/labour-work-invoices` | `labour-work-invoices` | The labour charge for one submitted labour challan (`LI/001/2026-27`), order rate / GST / SAC; Draft → Issued → Cancelled; **Print** at `/sales/labour-work-invoices/{id}/print` |
 | Stock Details | `/inventory/stock-details` | `stock-details` | Per item: on hand, committed to P.O.s, available, in production, reorder status; item page with stores, P.O.s and movements |
 | Settings › Company | `/settings/company` | (SuperAdmin/Admin) | Company name, address, state, GSTIN printed on invoices |
 
@@ -686,6 +702,11 @@ edited or deleted. Each P.O. line keeps `produced_qty` and `invoiced_qty`; work 
 - *Invoice submit*: the items leave the chosen store at the moving average (cost of goods is recorded per line); P.O.
   lines can't be invoiced beyond what was ordered; the P.O. becomes Completed when every line is fully invoiced.
   Cancelling an invoice returns the stock and re-opens the P.O.
+- *Delivery challan submit*: the goods leave the chosen store at the moving average and the P.O. lines' `dispatched_qty`
+  goes up (lock order challan, then P.O.). An invoice made from the challan moves **no** stock: it bills the challan's
+  lines (≤ dispatched − already invoiced on that challan) at the P.O. rate and takes the challan's cost. A direct P.O.
+  invoice dispatches as it bills, so it can only take what no challan has dispatched. A challan can't be cancelled once
+  invoiced; a P.O. can't be cancelled while a challan is live. Committed stock = ordered − dispatched.
 - The old Sales Orders screen (`orders`) still issues stock directly on create; the P.O. flow does not touch it.
 
 **Tax.** Line: taxable = qty × rate − discount %, GST = taxable × GST %; grand total rounded to the rupee (round-off
@@ -695,14 +716,26 @@ Amount in words uses Indian numbering (lakh, crore).
 
 **Rights** follow the stock-entry convention (Read · Write = draft · Update = edit, Confirm/Submit · Delete = delete
 draft, Cancel). Defaults: Admin everything (Manager without Delete); User: Customer P.O. `VRWU` and Stock Details `VR`,
-no Work Orders or Sales Invoices. `GET /api/customer-pos/{id}` is also readable with `work-orders` or `sales-invoices`
-(they are raised from it); pickers `GET /api/sales/lookups/customers` and `/open-pos` accept any of the sales pages.
+no Work Orders or Sales Invoices; Delivery Challans `VRWU`. `GET /api/customer-pos/{id}` is also readable with `work-orders`,
+`delivery-challans` or `sales-invoices` (they are raised from it); pickers `GET /api/sales/lookups/customers` and `/open-pos` accept any of the sales pages.
 
 | Method & path | Right |
 |---|---|
-| `GET /api/customer-pos?status&customerId&search&page`, `GET /{id}` | customer-pos read |
-| `POST /api/customer-pos` · `PUT /{id}` · `POST /{id}/confirm` · `DELETE /{id}` · `POST /{id}/cancel` | write · update · update · delete · delete |
+| `GET/POST /api/leads` (`?status&followUpDue&search`), `PUT/DELETE /{id}`, `POST /{id}/lost`, `POST /{id}/convert` | leads (convert to a new customer also needs customers write) |
+| `GET/POST /api/enquiries` (`?status&feasibility&customerId&search`), `PUT/DELETE /{id}`, `PUT /{id}/feasibility`, `POST /{id}/regret` | enquiries (feasibility and regret = update; `GET /{id}` also quotations read) |
+| `GET /api/checklists?kind&activeOnly` · `POST` · `PUT/DELETE /{id}` · `POST /standard` | checklists, enquiries or customer-pos read · checklists write · update/delete · write |
+| `GET/POST /api/quotations`, `PUT/DELETE /{id}`, `POST /{id}/lost`; `POST /api/approvals/quotation/{id}/approve` · `/reject` | quotations (same pattern) · authorisation update |
+| `GET /api/customer-pos?status&approval&customerId&search&page`, `GET /{id}` | customer-pos read (`GET /{id}` also authorisation read) |
+| `POST /api/customer-pos` · `PUT /{id}` · `DELETE /{id}` · `POST /{id}/cancel` | write · update · delete · delete |
+| `POST /api/approvals/customer-po/{id}/approve` · `/reject` (authorizing confirms the P.O., or releases a pending amendment) | authorisation update |
+| `PUT /api/customer-pos/{id}` on a confirmed P.O. = amendment (`amendmentReason`, lines with `lineId`); `GET /{id}` returns `amendments` (before / after) | customer-pos update |
+| `PUT /api/customer-pos/{id}/contract-review` · `PUT /{id}/risk-analysis` (confirmed P.O.: checklist answers + result) | customer-pos update |
+| `GET/POST /api/materials`, `PUT/DELETE /{id}` · `GET/POST /api/processes`, `PUT/DELETE /{id}` | materials · processes (`GET` also products / bill-of-materials read) |
+| `GET/POST /api/boms` (`?status&productId&search&page`), `GET/PUT/DELETE /{id}`, `POST /{id}/activate` · `/obsolete` · `/revise` | bill-of-materials (activate/obsolete = update, revise = write, delete = draft only) |
+| `GET /api/boms/requirements?productId&quantity` (active BOM scaled to a work order) | bill-of-materials or work-orders read |
 | `GET/POST /api/work-orders`, `PUT/DELETE /{id}`, `POST /{id}/submit`, `POST /{id}/cancel` | work-orders (same pattern) |
+| `GET/POST /api/delivery-challans` (`?status&customerPoId&toInvoice&search`), `PUT/DELETE /{id}`, `POST /{id}/submit`, `POST /{id}/cancel` | delivery-challans (same pattern; `GET` also sales-invoices read) |
+| `GET/POST /api/proforma-invoices` (`?status&customerPoId&search`), `PUT/DELETE /{id}`, `POST /{id}/submit` (issue), `POST /{id}/cancel` | proforma-invoices (same pattern) |
 | `GET/POST /api/sales-invoices`, `PUT/DELETE /{id}`, `POST /{id}/submit`, `POST /{id}/cancel`, `GET /{id}/print` | sales-invoices (same pattern; print = read) |
 | `GET /api/stock/details?search&itemType&attention&page`, `GET /api/stock/details/{productId}` | stock-details read |
 | `GET /api/products/{id}`, `GET /api/products?search&itemType` · `PUT /api/customers/{id}` | products read · customers update |
@@ -711,7 +744,20 @@ no Work Orders or Sales Invoices. `GET /api/customer-pos/{id}` is also readable 
 **AI assistant.** Migration `ExposeSalesFlowToAi` adds row-level security and `SELECT` for `erp_ai_ro` on the six sales
 tables; `ai-service/app/schema.py` describes them and `sql_guard.py` maps them to page rights (`customer-pos` →
 `customer_pos`, `customer_po_lines`; `work-orders` → `work_orders`, `work_order_materials`; `sales-invoices` →
-`sales_invoices`, `sales_invoice_lines`), so people only get answers about documents they can open.
+`sales_invoices`, `sales_invoice_lines`), so people only get answers about documents they can open. Migration
+`ExposePurchaseEngineeringLabourToAi` does the same for `vendors` (a column grant: bank name, account no., IFSC and PAN stay
+unreadable, so the AI must name columns), `purchase_orders` / `_lines`, `goods_receipts` / `_lines`, `materials`,
+`processes`, `boms`, `bom_lines`, `bom_operations` and the six labour-work tables, and migration
+`ExposePurchaseBillsAndDebitNotesToAi` for `purchase_bills` / `_lines` and `debit_notes` / `_lines`, and
+`ExposeCreditNotesAndStoreCreditNotesToAi` for `credit_notes` / `_lines`, `store_credit_notes` / `_lines` and `stores`, and
+`ExposeDeliveryChallansAndProformasToAi` for `delivery_challans` / `_lines` and `proforma_invoices` / `_lines`, each behind
+its own page right. The
+local erp-tiny model (`ml/`) has answer-key questions for them too (vendors, open / unapproved POs, purchases by year or
+vendor, pending receipts, GRNs to inspect, rejections, BOM of / where used / routing, items without a BOM, processes,
+materials, labour material with us, labour income, challans to invoice, purchase bills by year / vendor / due date, GRNs not
+billed, debit notes, rejections returned, net purchases, credit notes, sales returns, net sales, store credit notes by
+year / vendor / store, accepted goods not yet in stock, stores, delivery challans, dispatched but not invoiced, P.O.
+quantities still to dispatch, proforma invoices, advance asked for).
 
 The desktop app (1.6.0) has the same screens; invoices, Customer P.O.s and work orders print through the system print dialog.
 

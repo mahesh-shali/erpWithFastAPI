@@ -84,6 +84,28 @@ def test_internal_security_functions_cannot_be_called(fn):
         validate_sql(f"SELECT {fn}('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000')")
 
 
+def test_purchase_engineering_and_labour_tables_follow_their_pages():
+    from app.sql_guard import tables_for_pages
+    assert tables_for_pages({"purchase-orders"}) == {"purchase_orders", "purchase_order_lines"}
+    assert tables_for_pages({"bill-of-materials"}) == {"boms", "bom_lines", "bom_operations"}
+    assert tables_for_pages({"labour-work-invoices"}) == {"labour_invoices", "labour_invoice_lines"}
+    assert tables_for_pages({"purchase-bills"}) == {"purchase_bills", "purchase_bill_lines"}
+    assert tables_for_pages({"debit-notes"}) == {"debit_notes", "debit_note_lines"}
+    assert tables_for_pages({"credit-notes"}) == {"credit_notes", "credit_note_lines"}
+    assert tables_for_pages({"delivery-challans"}) == {"delivery_challans", "delivery_challan_lines"}
+    assert tables_for_pages({"proforma-invoices"}) == {"proforma_invoices", "proforma_invoice_lines"}
+    assert tables_for_pages({"store-credit-notes", "stores"}) == {"store_credit_notes", "store_credit_note_lines", "stores"}
+    allowed = tables_for_pages({"purchase-orders", "vendors", "products"})
+    validate_sql("SELECT v.name, sum(p.grand_total) FROM purchase_orders p JOIN vendors v ON v.id = p.vendor_id "
+                 "WHERE p.status <> 'Cancelled' GROUP BY v.name", allowed_tables=allowed)
+    with pytest.raises(SqlRejected, match="no permission"):
+        validate_sql("SELECT count(*) FROM boms", allowed_tables=allowed)
+    with pytest.raises(SqlRejected, match="no permission"):
+        validate_sql("SELECT count(*) FROM labour_work_orders", allowed_tables=allowed)
+    with pytest.raises(SqlRejected, match="no permission"):
+        validate_sql("SELECT sum(grand_total) FROM purchase_bills", allowed_tables=allowed)
+
+
 def test_sales_flow_tables_follow_their_pages():
     from app.sql_guard import tables_for_pages
     assert tables_for_pages({"customer-pos"}) == {"customer_pos", "customer_po_lines"}
