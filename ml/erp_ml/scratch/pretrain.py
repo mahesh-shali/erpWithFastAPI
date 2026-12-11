@@ -67,8 +67,9 @@ def samples(model: TinyGPT, codec: Codec, device, temperature: float = 0.8) -> d
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--steps", type=int, default=15000)
-    ap.add_argument("--batch", type=int, default=32)
-    ap.add_argument("--accum", type=int, default=1, help="gradient accumulation (effective batch = batch x accum)")
+    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--accum", type=int, default=2, help="gradient accumulation (effective batch = batch x accum); "
+                    "16 x 2 = the former 32 x 1, and fits a 6 GB card with RoPE + RMSNorm")
     ap.add_argument("--ctx", type=int, default=512)
     ap.add_argument("--d", type=int, default=384)
     ap.add_argument("--layers", type=int, default=8)
@@ -94,7 +95,7 @@ def main() -> None:
 
     if args.resume and PRETRAINED_PATH.exists():
         ckpt = torch.load(PRETRAINED_PATH, map_location=device, weights_only=False)
-        config = Config(**ckpt["config"])
+        config = Config.from_dict(ckpt["config"])
         start, history = ckpt["step"], ckpt.get("history", [])
     else:
         config = Config(vocab=codec.vocab_size, ctx=args.ctx, d=args.d, layers=args.layers, heads=args.heads,

@@ -18,7 +18,7 @@ from erp_ml.scratch.corpus import encode_docs  # noqa: E402
 from erp_ml.scratch.data import (  # noqa: E402
     CHAT, OFF_TOPIC, OFF_TOPIC_REPLY, build, chat, detemplate, relative_year, variants, wordings)
 from erp_ml.scratch.generate import Prediction, predict_batch  # noqa: E402
-from erp_ml.scratch.model import Config, TinyGPT  # noqa: E402
+from erp_ml.scratch.model import Config, Rotary, TinyGPT  # noqa: E402
 from erp_ml.scratch.publish import check_quality  # noqa: E402
 from erp_ml.scratch.serve import (  # noqa: E402
     NOT_SURE, QUERY_FAILED, cached, create_app, grounded, history_of, respond)
@@ -186,10 +186,11 @@ def test_loss_only_on_what_the_model_writes(codec):
     assert (y[1, start + 1:] == -100).all()
 
 
-def test_kv_cache_matches_full_recompute(codec):
+@pytest.mark.parametrize("arch", [{}, {"pos": "learned", "norm": "layer"}], ids=["rope-rms", "legacy"])
+def test_kv_cache_matches_full_recompute(codec, arch):
     c, train = codec
     torch.manual_seed(0)
-    model = TinyGPT(Config(vocab=c.vocab_size, ctx=128, d=32, layers=2, heads=4, dropout=0.0)).eval()
+    model = TinyGPT(Config(vocab=c.vocab_size, ctx=128, d=32, layers=2, heads=4, dropout=0.0, **arch)).eval()
     prompt = torch.tensor([c.prompt(train[0]["question"])])
     out, conf = model.generate(prompt, eos=-1, max_new=12)  # never stops early
     seq = prompt
@@ -198,6 +199,33 @@ def test_kv_cache_matches_full_recompute(codec):
         seq = torch.cat([seq, nxt], 1)
     assert out[0] == seq[0, prompt.size(1):].tolist()
     assert 0 < conf[0] <= 1
+
+
+def test_rotary_scores_depend_only_on_distance():
+    rope = Rotary(head_dim=8, ctx=64, base=10000.0)
+    torch.manual_seed(0)
+    q, k = torch.randn(1, 1, 1, 8), torch.randn(1, 1, 1, 8)
+    def score(m, n):
+        return float((rope(q, m) * rope(k, n)).sum())
+    assert score(3, 1) == pytest.approx(score(20, 18), abs=1e-5)
+    assert score(3, 1) != pytest.approx(score(3, 2), abs=1e-3)
+    assert torch.allclose(rope(q, 0), q)  # position 0 is not rotated
+
+
+def test_old_checkpoints_load_as_the_gpt2_architecture():
+    legacy = {"vocab": 50, "ctx": 32, "d": 16, "layers": 1, "heads": 2, "dropout": 0.0}  # saved before pos / norm
+    old = TinyGPT(Config.from_dict(legacy))
+    assert old.config.pos == "learned" and old.config.norm == "layer"
+    assert "pos.weight" in old.state_dict() and "ln.bias" in old.state_dict()
+    old.load_state_dict(TinyGPT(Config(**legacy, pos="learned", norm="layer")).state_dict())  # same weights
+    new = TinyGPT(Config(**{k: v for k, v in legacy.items()}))
+    keys = set(new.state_dict())
+    assert "pos.weight" not in keys and "ln.bias" not in keys and "ln.weight" in keys
+    assert not any("rope" in k for k in keys)  # rotary tables are not weights
+    assert Config.from_dict(new.config.to_dict()) == new.config
+    with pytest.raises(ValueError):
+        Config(vocab=50, d=15, heads=3)  # RoPE rotates pairs: the head size (5) must be even
+    Config(vocab=50, d=15, heads=3, pos="learned")  # fine without RoPE
 
 
 def test_sampling_only_for_text_rows(codec):

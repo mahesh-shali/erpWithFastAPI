@@ -182,7 +182,8 @@ Caddy image. It's free, but the model only answers while your PC is on.
 ## From scratch: erp-tiny (no downloaded model at all)
 
 `erp_ml/scratch/` builds a model with **no pre-trained weights**: its own tokenizer (byte-level BPE, 8,192 tokens,
-digits one per token), its own Transformer (a 17.5M-parameter GPT decoder in plain PyTorch, `scratch/model.py`) and
+digits one per token), its own Transformer (a 17.3M-parameter decoder in plain PyTorch, `scratch/model.py`: rotary position embeddings and RMSNorm since
+2026-12-11; checkpoints without `pos`/`norm` in their config load as the earlier GPT-2 layout, learned positions + LayerNorm) and
 random starting weights. It learns in two stages, all on the RTX 3060 Laptop (6 GB):
 
 ```

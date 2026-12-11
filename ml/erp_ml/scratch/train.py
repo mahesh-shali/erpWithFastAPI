@@ -82,6 +82,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--steps", type=int, default=None, help="default 3000 (pretrained) / 4000 (from scratch)")
     ap.add_argument("--batch", type=int, default=48)
+    ap.add_argument("--accum", type=int, default=2,
+                    help="split each batch into this many micro-batches: same batch, less GPU memory (6 GB cards)")
     ap.add_argument("--lr", type=float, default=None, help="default 3e-4 (pretrained) / 1e-3 (from scratch)")
     ap.add_argument("--warmup", type=int, default=150)
     ap.add_argument("--replay", type=float, default=0.25, help="English replay: share of each batch (pretrained only)")
@@ -109,7 +111,7 @@ def main() -> None:
     pretrained = PRETRAINED_PATH.exists() and not args.from_scratch
     if pretrained:
         ckpt = torch.load(PRETRAINED_PATH, map_location=device, weights_only=False)
-        config = Config(**{**ckpt["config"], "dropout": args.dropout})
+        config = Config.from_dict({**ckpt["config"], "dropout": args.dropout})
         if config.vocab != codec.vocab_size:
             raise SystemExit("tokenizer.json changed after pretraining: run `corpus` and `pretrain` again, "
                              "or use --from-scratch")
@@ -152,20 +154,27 @@ def main() -> None:
         if len(order) < args.batch:
             order += random.sample(range(len(enc_train)), len(enc_train))
         idx, order = order[:args.batch], order[args.batch:]
-        x, y = batch_tensors([enc_train[i] for i in idx], pad, device)
         for g in opt.param_groups:
             g["lr"] = lr_at(step, steps, lr, args.warmup)
         model.train()
-        with autocast:
-            loss = loss_of(model, x, y)
-            if replay:
-                rx, ry = replay.batch(replay_batch, 256, np_rng, device)
-                english = loss_of(model, rx, ry)
-                total = loss + args.replay * english
-            else:
-                total = loss
         opt.zero_grad(set_to_none=True)
-        total.backward()
+        parts = [idx[i::args.accum] for i in range(args.accum)]
+        losses, englishes = [], []
+        for part in parts:  # gradients add up over the micro-batches; each one counts 1 / accum
+            x, y = batch_tensors([enc_train[i] for i in part], pad, device)
+            with autocast:
+                part_loss = loss_of(model, x, y)
+                if replay:
+                    rx, ry = replay.batch(max(1, replay_batch // args.accum), 256, np_rng, device)
+                    part_english = loss_of(model, rx, ry)
+                    total = part_loss + args.replay * part_english
+                    englishes.append(part_english.detach())
+                else:
+                    total = part_loss
+            (total / len(parts)).backward()
+            losses.append(part_loss.detach())
+        loss = torch.stack(losses).mean()
+        english = torch.stack(englishes).mean() if englishes else None
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
 
