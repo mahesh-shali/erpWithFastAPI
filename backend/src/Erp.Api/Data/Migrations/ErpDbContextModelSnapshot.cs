@@ -23,6 +23,202 @@ namespace Erp.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Erp.Api.Domain.Bom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTime?>("ObsoletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("obsoleted_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("OutputQuantity")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("output_quantity");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_boms");
+
+                    b.HasIndex("ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_boms_active_product")
+                        .HasFilter("status = 'Active'");
+
+                    b.HasIndex("OrganizationId", "ProductId", "Revision")
+                        .IsUnique()
+                        .HasDatabaseName("ux_boms_org_product_revision");
+
+                    b.ToTable("boms", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_boms_output_quantity", "output_quantity > 0");
+
+                            t.HasCheckConstraint("ck_boms_revision", "revision > 0");
+
+                            t.HasCheckConstraint("ck_boms_status", "status IN ('Draft', 'Active', 'Obsolete')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BomLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("BomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bom_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("ScrapPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("scrap_percent");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bom_lines");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_bom_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_bom_lines_product");
+
+                    b.HasIndex("BomId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bom_lines_bom_product");
+
+                    b.ToTable("bom_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bom_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_bom_lines_scrap", "scrap_percent >= 0 AND scrap_percent < 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BomOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("BomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bom_id");
+
+                    b.Property<decimal>("CycleMinutes")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("cycle_minutes");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProcessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("process_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("remarks");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<decimal>("SetupMinutes")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("setup_minutes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bom_operations");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_bom_operations_organization_id");
+
+                    b.HasIndex("ProcessId")
+                        .HasDatabaseName("ix_bom_operations_process");
+
+                    b.HasIndex("BomId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bom_operations_bom_sequence");
+
+                    b.ToTable("bom_operations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bom_operations_minutes", "setup_minutes >= 0 AND cycle_minutes >= 0");
+
+                            t.HasCheckConstraint("ck_bom_operations_sequence", "sequence > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.ChatAuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -338,6 +534,429 @@ namespace Erp.Api.Data.Migrations
                     b.ToTable("chat_user_keys", (string)null);
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.ChecklistAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("answer");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("question");
+
+                    b.Property<Guid?>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("remarks");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_answers");
+
+                    b.HasIndex("QuestionId")
+                        .HasDatabaseName("ix_checklist_answers_question_id");
+
+                    b.HasIndex("OrganizationId", "Kind", "DocumentId")
+                        .HasDatabaseName("ix_checklist_answers_org_document");
+
+                    b.ToTable("checklist_answers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_checklist_answers_answer", "answer IN ('Yes','No','N/A')");
+
+                            t.HasCheckConstraint("ck_checklist_answers_kind", "kind IN ('Feasibility','Contract Review','Risk Analysis')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ChecklistQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("question");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_questions");
+
+                    b.HasIndex("OrganizationId", "Kind", "SortOrder")
+                        .HasDatabaseName("ix_checklist_questions_org_kind");
+
+                    b.ToTable("checklist_questions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_checklist_questions_kind", "kind IN ('Feasibility','Contract Review','Risk Analysis')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CreditNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly>("NoteDate")
+                        .HasColumnType("date")
+                        .HasColumnName("note_date");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("round_off");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_credit_notes");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_credit_notes_customer_id");
+
+                    b.HasIndex("StoreId")
+                        .HasDatabaseName("ix_credit_notes_store_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_credit_notes_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_credit_notes_org_number");
+
+                    b.ToTable("credit_notes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_credit_notes_kind", "kind IN ('Sales Return','Rate Difference')");
+
+                            t.HasCheckConstraint("ck_credit_notes_status", "status IN ('Draft','Submitted','Cancelled')");
+
+                            t.HasCheckConstraint("ck_credit_notes_store", "kind <> 'Sales Return' OR store_id IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CreditNoteLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("CostRate")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("cost_rate");
+
+                    b.Property<Guid>("CreditNoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("credit_note_id");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("discount_percent");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<Guid>("SalesInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_invoice_id");
+
+                    b.Property<Guid>("SalesInvoiceLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_invoice_line_id");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_credit_note_lines");
+
+                    b.HasIndex("CreditNoteId")
+                        .HasDatabaseName("ix_credit_note_lines_note");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_credit_note_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_credit_note_lines_product_id");
+
+                    b.HasIndex("SalesInvoiceId")
+                        .HasDatabaseName("ix_credit_note_lines_invoice");
+
+                    b.HasIndex("SalesInvoiceLineId")
+                        .HasDatabaseName("ix_credit_note_lines_sales_invoice_line_id");
+
+                    b.ToTable("credit_note_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_credit_note_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_credit_note_lines_rates", "rate >= 0 AND discount_percent >= 0 AND discount_percent <= 100 AND tax_rate >= 0 AND tax_rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Currency", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("symbol");
+
+                    b.HasKey("Id")
+                        .HasName("pk_currencies");
+
+                    b.HasIndex("OrganizationId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_currencies_org_code");
+
+                    b.ToTable("currencies", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_currencies_code", "code ~ '^[A-Z]{3}$' AND code <> 'INR'");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CurrencyRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CurrencyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("currency_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date")
+                        .HasColumnName("rate_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_currency_rates");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_currency_rates_organization_id");
+
+                    b.HasIndex("CurrencyId", "RateDate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_currency_rates_currency_date");
+
+                    b.ToTable("currency_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_currency_rates_rate", "rate > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -421,6 +1040,182 @@ namespace Erp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.CustomerEnquiry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("CustomerRef")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("customer_ref");
+
+                    b.Property<DateOnly>("EnquiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("enquiry_date");
+
+                    b.Property<string>("Feasibility")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("feasibility");
+
+                    b.Property<DateTime?>("FeasibilityAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("feasibility_at");
+
+                    b.Property<Guid?>("FeasibilityByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("feasibility_by_user_id");
+
+                    b.Property<string>("FeasibilityRemarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("feasibility_remarks");
+
+                    b.Property<Guid?>("LeadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lead_id");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("RegretReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("regret_reason");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<DateOnly?>("RequiredBy")
+                        .HasColumnType("date")
+                        .HasColumnName("required_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_enquiries");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_customer_enquiries_customer_id");
+
+                    b.HasIndex("LeadId")
+                        .HasDatabaseName("ix_customer_enquiries_lead");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_customer_enquiries_org_created");
+
+                    b.HasIndex("OrganizationId", "CustomerId")
+                        .HasDatabaseName("ix_customer_enquiries_org_customer");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_customer_enquiries_org_number");
+
+                    b.ToTable("customer_enquiries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_customer_enquiries_feasibility", "feasibility IN ('Pending','Feasible','Not Feasible')");
+
+                            t.HasCheckConstraint("ck_customer_enquiries_status", "status IN ('Open','Quoted','Regretted')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CustomerEnquiryLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("CustomerEnquiryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_enquiry_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal?>("TargetRate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("target_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_enquiry_lines");
+
+                    b.HasIndex("CustomerEnquiryId")
+                        .HasDatabaseName("ix_customer_enquiry_lines_enquiry");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_customer_enquiry_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_customer_enquiry_lines_product_id");
+
+                    b.ToTable("customer_enquiry_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_customer_enquiry_lines_item", "product_id IS NOT NULL OR description IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_customer_enquiry_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_customer_enquiry_lines_rate", "target_rate IS NULL OR target_rate >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.CustomerPo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -428,6 +1223,29 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<int>("AmendmentNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("amendment_no");
+
+                    b.Property<string>("ApprovalRemarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("approval_remarks");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("approval_status");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_user_id");
 
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
@@ -440,6 +1258,24 @@ namespace Erp.Api.Data.Migrations
                     b.Property<DateTime?>("ConfirmedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("confirmed_at");
+
+                    b.Property<string>("ContractReview")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("contract_review");
+
+                    b.Property<DateTime?>("ContractReviewAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("contract_review_at");
+
+                    b.Property<Guid?>("ContractReviewByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_review_by_user_id");
+
+                    b.Property<string>("ContractReviewRemarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("contract_review_remarks");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -484,10 +1320,32 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("po_date");
 
+                    b.Property<Guid?>("QuotationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quotation_id");
+
                     b.Property<string>("Remarks")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("remarks");
+
+                    b.Property<DateTime?>("RiskAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("risk_at");
+
+                    b.Property<Guid?>("RiskByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("risk_by_user_id");
+
+                    b.Property<string>("RiskLevel")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("risk_level");
+
+                    b.Property<string>("RiskRemarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("risk_remarks");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -513,6 +1371,12 @@ namespace Erp.Api.Data.Migrations
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_customer_pos_customer_id");
 
+                    b.HasIndex("QuotationId")
+                        .HasDatabaseName("ix_customer_pos_quotation");
+
+                    b.HasIndex("OrganizationId", "ApprovalStatus")
+                        .HasDatabaseName("ix_customer_pos_org_approval");
+
                     b.HasIndex("OrganizationId", "CreatedAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_customer_pos_org_created");
@@ -526,7 +1390,91 @@ namespace Erp.Api.Data.Migrations
 
                     b.ToTable("customer_pos", null, t =>
                         {
+                            t.HasCheckConstraint("ck_customer_pos_approval", "approval_status IN ('Pending','Authorized','Rejected')");
+
+                            t.HasCheckConstraint("ck_customer_pos_contract_review", "contract_review IN ('Accepted','Accepted with Deviations','Not Accepted')");
+
+                            t.HasCheckConstraint("ck_customer_pos_risk_level", "risk_level IN ('Low','Medium','High')");
+
                             t.HasCheckConstraint("ck_customer_pos_status", "status IN ('Draft','Confirmed','Completed','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CustomerPoAmendment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<int>("AmendmentNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("amendment_no");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerPoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_po_id");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<string>("DecisionRemarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_remarks");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Previous")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("previous");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_po_amendments");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_customer_po_amendments_organization_id");
+
+                    b.HasIndex("CustomerPoId", "AmendmentNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_customer_po_amendments_po_no");
+
+                    b.ToTable("customer_po_amendments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_customer_po_amendments_no", "amendment_no > 0");
+
+                            t.HasCheckConstraint("ck_customer_po_amendments_status", "status IN ('Pending', 'Authorized', 'Rejected')");
                         });
                 });
 
@@ -546,6 +1494,10 @@ namespace Erp.Api.Data.Migrations
                     b.Property<Guid>("CustomerPoId")
                         .HasColumnType("uuid")
                         .HasColumnName("customer_po_id");
+
+                    b.Property<int>("DispatchedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("dispatched_qty");
 
                     b.Property<int>("InvoicedQty")
                         .HasColumnType("integer")
@@ -600,6 +1552,8 @@ namespace Erp.Api.Data.Migrations
 
                     b.ToTable("customer_po_lines", null, t =>
                         {
+                            t.HasCheckConstraint("ck_customer_po_lines_dispatched", "dispatched_qty >= invoiced_qty AND dispatched_qty <= quantity");
+
                             t.HasCheckConstraint("ck_customer_po_lines_invoiced", "invoiced_qty >= 0 AND invoiced_qty <= quantity");
 
                             t.HasCheckConstraint("ck_customer_po_lines_produced", "produced_qty >= 0");
@@ -607,6 +1561,382 @@ namespace Erp.Api.Data.Migrations
                             t.HasCheckConstraint("ck_customer_po_lines_quantity", "quantity > 0");
 
                             t.HasCheckConstraint("ck_customer_po_lines_rate", "rate >= 0 AND tax_rate >= 0 AND tax_rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DebitNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly>("NoteDate")
+                        .HasColumnType("date")
+                        .HasColumnName("note_date");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("round_off");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_debit_notes");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_debit_notes_vendor_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_debit_notes_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_debit_notes_org_number");
+
+                    b.ToTable("debit_notes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_debit_notes_kind", "kind IN ('Rejection','Rate Difference')");
+
+                            t.HasCheckConstraint("ck_debit_notes_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DebitNoteLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("DebitNoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("debit_note_id");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("discount_percent");
+
+                    b.Property<Guid?>("GoodsReceiptLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_line_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid?>("PurchaseBillLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_bill_line_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<Guid>("SourceDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_document_id");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_debit_note_lines");
+
+                    b.HasIndex("DebitNoteId")
+                        .HasDatabaseName("ix_debit_note_lines_note");
+
+                    b.HasIndex("GoodsReceiptLineId")
+                        .HasDatabaseName("ix_debit_note_lines_goods_receipt_line_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_debit_note_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_debit_note_lines_product_id");
+
+                    b.HasIndex("PurchaseBillLineId")
+                        .HasDatabaseName("ix_debit_note_lines_purchase_bill_line_id");
+
+                    b.HasIndex("SourceDocumentId")
+                        .HasDatabaseName("ix_debit_note_lines_source");
+
+                    b.ToTable("debit_note_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_debit_note_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_debit_note_lines_source", "(goods_receipt_line_id IS NULL) <> (purchase_bill_line_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DeliveryChallan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateOnly>("ChallanDate")
+                        .HasColumnType("date")
+                        .HasColumnName("challan_date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("CustomerPoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_po_id");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("ShippingAddress")
+                        .HasMaxLength(800)
+                        .HasColumnType("character varying(800)")
+                        .HasColumnName("shipping_address");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TotalValue")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("total_value");
+
+                    b.Property<string>("Transporter")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("transporter");
+
+                    b.Property<string>("VehicleNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("vehicle_no");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_challans");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_delivery_challans_customer_id");
+
+                    b.HasIndex("CustomerPoId")
+                        .HasDatabaseName("ix_delivery_challans_po");
+
+                    b.HasIndex("StoreId")
+                        .HasDatabaseName("ix_delivery_challans_store_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_delivery_challans_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_delivery_challans_org_number");
+
+                    b.ToTable("delivery_challans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_delivery_challans_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DeliveryChallanLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("CostRate")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("cost_rate");
+
+                    b.Property<Guid>("CustomerPoLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_po_line_id");
+
+                    b.Property<Guid>("DeliveryChallanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivery_challan_id");
+
+                    b.Property<int>("InvoicedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("invoiced_qty");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.HasKey("Id")
+                        .HasName("pk_delivery_challan_lines");
+
+                    b.HasIndex("CustomerPoLineId")
+                        .HasDatabaseName("ix_delivery_challan_lines_po_line");
+
+                    b.HasIndex("DeliveryChallanId")
+                        .HasDatabaseName("ix_delivery_challan_lines_dc");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_delivery_challan_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_delivery_challan_lines_product_id");
+
+                    b.ToTable("delivery_challan_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_delivery_challan_lines_invoiced", "invoiced_qty >= 0 AND invoiced_qty <= quantity");
+
+                            t.HasCheckConstraint("ck_delivery_challan_lines_quantity", "quantity > 0");
                         });
                 });
 
@@ -672,6 +2002,1090 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnName("source");
 
                     b.ToTable((string)null);
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.GoodsReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateOnly>("GrnDate")
+                        .HasColumnType("date")
+                        .HasColumnName("grn_date");
+
+                    b.Property<DateTime?>("InspectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inspected_at");
+
+                    b.Property<Guid?>("InspectedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("inspected_by_user_id");
+
+                    b.Property<string>("InspectionRemarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("inspection_remarks");
+
+                    b.Property<string>("InspectionStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("inspection_status");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("VehicleNo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("vehicle_no");
+
+                    b.Property<DateOnly?>("VendorDocDate")
+                        .HasColumnType("date")
+                        .HasColumnName("vendor_doc_date");
+
+                    b.Property<string>("VendorDocNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("vendor_doc_no");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goods_receipts");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .HasDatabaseName("ix_goods_receipts_po");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_goods_receipts_vendor_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_goods_receipts_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_goods_receipts_org_number");
+
+                    b.ToTable("goods_receipts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_goods_receipts_inspection_status", "inspection_status IN ('Pending','Inspected')");
+
+                            t.HasCheckConstraint("ck_goods_receipts_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.GoodsReceiptLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<int>("AcceptedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("accepted_qty");
+
+                    b.Property<int>("BilledQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("billed_qty");
+
+                    b.Property<int>("CreditedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("credited_qty");
+
+                    b.Property<Guid>("GoodsReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("PurchaseOrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_line_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<int>("RejectedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("rejected_qty");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("remarks");
+
+                    b.Property<int>("ReturnedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("returned_qty");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goods_receipt_lines");
+
+                    b.HasIndex("GoodsReceiptId")
+                        .HasDatabaseName("ix_goods_receipt_lines_grn");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_goods_receipt_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_goods_receipt_lines_product_id");
+
+                    b.HasIndex("PurchaseOrderLineId")
+                        .HasDatabaseName("ix_goods_receipt_lines_po_line");
+
+                    b.ToTable("goods_receipt_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_goods_receipt_lines_billed", "billed_qty >= 0 AND billed_qty <= accepted_qty");
+
+                            t.HasCheckConstraint("ck_goods_receipt_lines_credited", "credited_qty >= 0 AND credited_qty <= accepted_qty");
+
+                            t.HasCheckConstraint("ck_goods_receipt_lines_inspection", "accepted_qty >= 0 AND rejected_qty >= 0 AND accepted_qty + rejected_qty <= quantity");
+
+                            t.HasCheckConstraint("ck_goods_receipt_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_goods_receipt_lines_returned", "returned_qty >= 0 AND returned_qty <= rejected_qty");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.HsnCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_hsn_codes");
+
+                    b.HasIndex("OrganizationId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_hsn_codes_org_code");
+
+                    b.ToTable("hsn_codes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_hsn_codes_code", "code ~ '^[0-9]{4,8}$'");
+
+                            t.HasCheckConstraint("ck_hsn_codes_kind", "kind IN ('HSN', 'SAC')");
+
+                            t.HasCheckConstraint("ck_hsn_codes_tax_rate", "tax_rate >= 0 AND tax_rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ItemCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_item_categories");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_item_categories_org_name");
+
+                    b.ToTable("item_categories", (string)null);
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourChallan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateOnly>("ChallanDate")
+                        .HasColumnType("date")
+                        .HasColumnName("challan_date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("LabourWorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_work_order_id");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("VehicleNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("vehicle_no");
+
+                    b.HasKey("Id")
+                        .HasName("pk_labour_challans");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_labour_challans_customer_id");
+
+                    b.HasIndex("LabourWorkOrderId")
+                        .HasDatabaseName("ix_labour_challans_labour_work_order_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_labour_challans_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_labour_challans_org_number");
+
+                    b.ToTable("labour_challans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_labour_challans_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourChallanLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<int>("InvoicedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("invoiced_qty");
+
+                    b.Property<Guid>("LabourChallanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_challan_id");
+
+                    b.Property<Guid>("LabourWorkOrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_work_order_line_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.HasKey("Id")
+                        .HasName("pk_labour_challan_lines");
+
+                    b.HasIndex("LabourChallanId")
+                        .HasDatabaseName("ix_labour_challan_lines_challan");
+
+                    b.HasIndex("LabourWorkOrderLineId")
+                        .HasDatabaseName("ix_labour_challan_lines_order_line");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_labour_challan_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_labour_challan_lines_product_id");
+
+                    b.ToTable("labour_challan_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_labour_challan_lines_qty", "quantity > 0 AND invoiced_qty >= 0 AND invoiced_qty <= quantity");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("BillingAddress")
+                        .HasMaxLength(800)
+                        .HasColumnType("character varying(800)")
+                        .HasColumnName("billing_address");
+
+                    b.Property<string>("BillingName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("billing_name");
+
+                    b.Property<string>("BillingState")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("billing_state");
+
+                    b.Property<string>("BillingTaxId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("billing_tax_id");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<DateOnly>("InvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("invoice_date");
+
+                    b.Property<Guid>("LabourChallanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_challan_id");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("round_off");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_labour_invoices");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_labour_invoices_customer_id");
+
+                    b.HasIndex("LabourChallanId")
+                        .HasDatabaseName("ix_labour_invoices_labour_challan_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_labour_invoices_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_labour_invoices_org_number");
+
+                    b.ToTable("labour_invoices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_labour_invoices_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourInvoiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("LabourChallanLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_challan_line_id");
+
+                    b.Property<Guid>("LabourInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_invoice_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Process")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("process");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<string>("SacCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("sac_code");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_labour_invoice_lines");
+
+                    b.HasIndex("LabourChallanLineId")
+                        .HasDatabaseName("ix_labour_invoice_lines_labour_challan_line_id");
+
+                    b.HasIndex("LabourInvoiceId")
+                        .HasDatabaseName("ix_labour_invoice_lines_invoice");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_labour_invoice_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_labour_invoice_lines_product_id");
+
+                    b.ToTable("labour_invoice_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_labour_invoice_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_labour_invoice_lines_rates", "rate >= 0 AND tax_rate >= 0 AND tax_rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourWorkOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateOnly?>("CustomerDcDate")
+                        .HasColumnType("date")
+                        .HasColumnName("customer_dc_date");
+
+                    b.Property<string>("CustomerDcNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("customer_dc_no");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("CustomerPoRef")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("customer_po_ref");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateOnly>("ReceivedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("received_date");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_labour_work_orders");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_labour_work_orders_customer_id");
+
+                    b.HasIndex("StoreId")
+                        .HasDatabaseName("ix_labour_work_orders_store_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_labour_work_orders_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_labour_work_orders_org_number");
+
+                    b.ToTable("labour_work_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_labour_work_orders_status", "status IN ('Draft','Submitted','Completed','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourWorkOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("LabourWorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_work_order_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Process")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("process");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<int>("ReturnedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("returned_qty");
+
+                    b.Property<string>("SacCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("sac_code");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_labour_work_order_lines");
+
+                    b.HasIndex("LabourWorkOrderId")
+                        .HasDatabaseName("ix_labour_work_order_lines_order");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_labour_work_order_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_labour_work_order_lines_product_id");
+
+                    b.ToTable("labour_work_order_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_labour_work_order_lines_qty", "quantity > 0 AND returned_qty >= 0 AND returned_qty <= quantity");
+
+                            t.HasCheckConstraint("ck_labour_work_order_lines_rates", "rate >= 0 AND tax_rate >= 0 AND tax_rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Lead", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("CompanyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("company_name");
+
+                    b.Property<string>("ContactName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("contact_name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("LostReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("lost_reason");
+
+                    b.Property<DateOnly?>("NextFollowUp")
+                        .HasColumnType("date")
+                        .HasColumnName("next_follow_up");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("Requirement")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("requirement");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("State")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leads");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_leads_customer");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_leads_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_leads_org_number");
+
+                    b.ToTable("leads", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_leads_status", "status IN ('New','Contacted','Qualified','Converted','Lost')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ManufacturingProcess", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("hourly_rate");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_processes");
+
+                    b.HasIndex("OrganizationId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_processes_org_code");
+
+                    b.ToTable("processes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_processes_hourly_rate", "hourly_rate >= 0");
+
+                            t.HasCheckConstraint("ck_processes_kind", "kind IN ('In-house', 'Subcontract')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Material", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<decimal?>("Density")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("numeric(8,4)")
+                        .HasColumnName("density");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Specification")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("specification");
+
+                    b.HasKey("Id")
+                        .HasName("pk_materials");
+
+                    b.HasIndex("OrganizationId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_materials_org_code");
+
+                    b.ToTable("materials", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_materials_density", "density IS NULL OR density > 0");
+                        });
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.MenuGroup", b =>
@@ -752,6 +3166,22 @@ namespace Erp.Api.Data.Migrations
                             ModuleId = 1,
                             Name = "Inventory",
                             SortOrder = 45
+                        },
+                        new
+                        {
+                            Id = 107,
+                            Key = "master-general",
+                            ModuleId = 1,
+                            Name = "General",
+                            SortOrder = 47
+                        },
+                        new
+                        {
+                            Id = 108,
+                            Key = "master-engineering",
+                            ModuleId = 1,
+                            Name = "Engineering",
+                            SortOrder = 46
                         },
                         new
                         {
@@ -848,6 +3278,14 @@ namespace Erp.Api.Data.Migrations
                             ModuleId = 10,
                             Name = "Production Planning",
                             SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 1002,
+                            Key = "planning-approvals",
+                            ModuleId = 10,
+                            Name = "Approvals",
+                            SortOrder = 5
                         },
                         new
                         {
@@ -1476,7 +3914,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 10,
                             GroupId = 103,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "vendors",
                             Name = "Vendors",
                             Route = "/master/vendors",
@@ -1517,6 +3955,50 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 65,
+                            GroupId = 106,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "categories",
+                            Name = "Categories",
+                            Route = "/master/categories",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = 66,
+                            GroupId = 106,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "hsn-codes",
+                            Name = "HSN / SAC Codes",
+                            Route = "/master/hsn-codes",
+                            SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = 67,
+                            GroupId = 108,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "materials",
+                            Name = "Materials",
+                            Route = "/master/materials",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 68,
+                            GroupId = 108,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "processes",
+                            Name = "Processes",
+                            Route = "/master/processes",
+                            SortOrder = 20
+                        },
+                        new
+                        {
                             Id = 9,
                             GroupId = 105,
                             IsActive = true,
@@ -1525,6 +4007,61 @@ namespace Erp.Api.Data.Migrations
                             Name = "Pages",
                             Route = "/master/pages",
                             SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 62,
+                            GroupId = 107,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "currencies",
+                            Name = "Currencies",
+                            Route = "/master/currencies",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = 60,
+                            GroupId = 107,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "checklists",
+                            Name = "Checklists",
+                            Route = "/master/checklists",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 58,
+                            GroupId = 301,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "leads",
+                            Name = "Leads",
+                            Route = "/sales/leads",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 59,
+                            GroupId = 301,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "enquiries",
+                            Name = "Customer Enquiries",
+                            Route = "/sales/enquiries",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 57,
+                            GroupId = 301,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "quotations",
+                            Name = "Quotations",
+                            Route = "/sales/quotations",
+                            SortOrder = 3
                         },
                         new
                         {
@@ -1550,6 +4087,17 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 61,
+                            GroupId = 302,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "proforma-invoices",
+                            Name = "Proforma Invoices",
+                            Route = "/sales/proforma-invoices",
+                            SortOrder = 5
+                        },
+                        new
+                        {
                             Id = 13,
                             GroupId = 302,
                             IsActive = true,
@@ -1561,10 +4109,21 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 63,
+                            GroupId = 302,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "credit-notes",
+                            Name = "Credit Notes",
+                            Route = "/sales/credit-notes",
+                            SortOrder = 20
+                        },
+                        new
+                        {
                             Id = 28,
                             GroupId = 303,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "labour-work-orders",
                             Name = "Labour Work Orders",
                             Route = "/sales/labour-work-orders",
@@ -1572,10 +4131,21 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 64,
+                            GroupId = 303,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "labour-challans",
+                            Name = "Labour Delivery Challans",
+                            Route = "/sales/labour-challans",
+                            SortOrder = 15
+                        },
+                        new
+                        {
                             Id = 29,
                             GroupId = 303,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "labour-work-invoices",
                             Name = "Labour Work Invoices",
                             Route = "/sales/labour-work-invoices",
@@ -1586,7 +4156,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 30,
                             GroupId = 304,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "delivery-challans",
                             Name = "Delivery Challans",
                             Route = "/sales/delivery-challans",
@@ -1597,7 +4167,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 14,
                             GroupId = 401,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "purchase-orders",
                             Name = "Purchase Orders",
                             Route = "/purchase/orders",
@@ -1608,7 +4178,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 15,
                             GroupId = 402,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "purchase-bills",
                             Name = "Purchase Bills",
                             Route = "/purchase/bills",
@@ -1616,10 +4186,21 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 56,
+                            GroupId = 402,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "debit-notes",
+                            Name = "Debit Notes",
+                            Route = "/purchase/debit-notes",
+                            SortOrder = 20
+                        },
+                        new
+                        {
                             Id = 31,
                             GroupId = 403,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "subcontract-orders",
                             Name = "Subcontract Orders",
                             Route = "/purchase/subcontract-orders",
@@ -1630,7 +4211,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 32,
                             GroupId = 403,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "subcontract-challans",
                             Name = "Subcontract Challans",
                             Route = "/purchase/subcontract-challans",
@@ -1641,11 +4222,22 @@ namespace Erp.Api.Data.Migrations
                             Id = 33,
                             GroupId = 404,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "goods-receipts",
                             Name = "Goods Receipt Notes",
                             Route = "/purchase/grn",
                             SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 55,
+                            GroupId = 404,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "store-credit-notes",
+                            Name = "Store Credit Notes",
+                            Route = "/purchase/store-credit-notes",
+                            SortOrder = 20
                         },
                         new
                         {
@@ -1656,6 +4248,17 @@ namespace Erp.Api.Data.Migrations
                             Key = "production-plan",
                             Name = "Production Plan",
                             Route = "/planning/production-plan",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 54,
+                            GroupId = 1002,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "authorisation",
+                            Name = "Authorisation",
+                            Route = "/planning/authorisation",
                             SortOrder = 10
                         },
                         new
@@ -1696,7 +4299,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 36,
                             GroupId = 504,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "bill-of-materials",
                             Name = "Bill of Materials",
                             Route = "/production/bom",
@@ -1784,7 +4387,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 20,
                             GroupId = 701,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "incoming-inspection",
                             Name = "Incoming Inspection",
                             Route = "/inspection/incoming",
@@ -2086,6 +4689,10 @@ namespace Erp.Api.Data.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("lead_time_days");
 
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2138,6 +4745,9 @@ namespace Erp.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_products");
 
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_products_material_id");
+
                     b.HasIndex("UomId")
                         .HasDatabaseName("ix_products_uom_id");
 
@@ -2161,6 +4771,728 @@ namespace Erp.Api.Data.Migrations
                             t.HasCheckConstraint("ck_products_tax_rate", "tax_rate >= 0 AND tax_rate <= 100");
 
                             t.HasCheckConstraint("ck_products_unit_price", "unit_price >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ProformaInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("AdvanceAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("advance_amount");
+
+                    b.Property<decimal>("AdvancePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("advance_percent");
+
+                    b.Property<string>("BillingAddress")
+                        .HasMaxLength(800)
+                        .HasColumnType("character varying(800)")
+                        .HasColumnName("billing_address");
+
+                    b.Property<string>("BillingName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("billing_name");
+
+                    b.Property<string>("BillingState")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("billing_state");
+
+                    b.Property<string>("BillingTaxId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("billing_tax_id");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("CustomerPoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_po_id");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("PaymentTerms")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("payment_terms");
+
+                    b.Property<DateOnly>("ProformaDate")
+                        .HasColumnType("date")
+                        .HasColumnName("proforma_date");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("round_off");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_proforma_invoices");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_proforma_invoices_customer_id");
+
+                    b.HasIndex("CustomerPoId")
+                        .HasDatabaseName("ix_proforma_invoices_po");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_proforma_invoices_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_proforma_invoices_org_number");
+
+                    b.ToTable("proforma_invoices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proforma_invoices_advance", "advance_percent >= 0 AND advance_percent <= 100");
+
+                            t.HasCheckConstraint("ck_proforma_invoices_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ProformaInvoiceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CustomerPoLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_po_line_id");
+
+                    b.Property<string>("HsnCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("hsn_code");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("ProformaInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proforma_invoice_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_proforma_invoice_lines");
+
+                    b.HasIndex("CustomerPoLineId")
+                        .HasDatabaseName("ix_proforma_invoice_lines_customer_po_line_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_proforma_invoice_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_proforma_invoice_lines_product_id");
+
+                    b.HasIndex("ProformaInvoiceId")
+                        .HasDatabaseName("ix_proforma_invoice_lines_pi");
+
+                    b.ToTable("proforma_invoice_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proforma_invoice_lines_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseBill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateOnly>("BillDate")
+                        .HasColumnType("date")
+                        .HasColumnName("bill_date");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<decimal>("DiscountTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("discount_total");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<decimal>("Freight")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("freight");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<decimal>("GrossTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("gross_total");
+
+                    b.Property<decimal>("Insurance")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("insurance");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("OtherCharges")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("other_charges");
+
+                    b.Property<decimal>("PackingForwarding")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("packing_forwarding");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("round_off");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.Property<DateOnly>("VendorInvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("vendor_invoice_date");
+
+                    b.Property<string>("VendorInvoiceNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("vendor_invoice_no");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_bills");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_purchase_bills_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_bills_org_number");
+
+                    b.HasIndex("VendorId", "VendorInvoiceNo")
+                        .HasDatabaseName("ix_purchase_bills_vendor_invoice");
+
+                    b.ToTable("purchase_bills", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_bills_charges", "freight >= 0 AND packing_forwarding >= 0 AND insurance >= 0 AND other_charges >= 0");
+
+                            t.HasCheckConstraint("ck_purchase_bills_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseBillLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("DebitedAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("debited_amount");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("discount_percent");
+
+                    b.Property<Guid>("GoodsReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_id");
+
+                    b.Property<Guid>("GoodsReceiptLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_line_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("PurchaseBillId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_bill_id");
+
+                    b.Property<Guid>("PurchaseOrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_line_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_bill_lines");
+
+                    b.HasIndex("GoodsReceiptId")
+                        .HasDatabaseName("ix_purchase_bill_lines_grn");
+
+                    b.HasIndex("GoodsReceiptLineId")
+                        .HasDatabaseName("ix_purchase_bill_lines_grn_line");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_purchase_bill_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_purchase_bill_lines_product_id");
+
+                    b.HasIndex("PurchaseBillId")
+                        .HasDatabaseName("ix_purchase_bill_lines_bill");
+
+                    b.HasIndex("PurchaseOrderLineId")
+                        .HasDatabaseName("ix_purchase_bill_lines_purchase_order_line_id");
+
+                    b.ToTable("purchase_bill_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_bill_lines_debited", "debited_amount >= 0 AND debited_amount <= amount");
+
+                            t.HasCheckConstraint("ck_purchase_bill_lines_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("ApprovalRemarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("approval_remarks");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("approval_status");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_user_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateOnly?>("DeliveryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("delivery_date");
+
+                    b.Property<string>("DeliveryTerms")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("delivery_terms");
+
+                    b.Property<decimal>("DiscountTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("discount_total");
+
+                    b.Property<decimal>("Freight")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("freight");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<decimal>("GrossTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("gross_total");
+
+                    b.Property<decimal>("Insurance")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("insurance");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("OtherCharges")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("other_charges");
+
+                    b.Property<decimal>("PackingForwarding")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("packing_forwarding");
+
+                    b.Property<string>("PaymentTerms")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("payment_terms");
+
+                    b.Property<DateOnly>("PoDate")
+                        .HasColumnType("date")
+                        .HasColumnName("po_date");
+
+                    b.Property<string>("PoType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("po_type");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("round_off");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.Property<string>("VendorQuoteRef")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("vendor_quote_ref");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_orders");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_purchase_orders_vendor_id");
+
+                    b.HasIndex("OrganizationId", "ApprovalStatus")
+                        .HasDatabaseName("ix_purchase_orders_org_approval");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_purchase_orders_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_purchase_orders_org_number");
+
+                    b.HasIndex("OrganizationId", "VendorId")
+                        .HasDatabaseName("ix_purchase_orders_org_vendor");
+
+                    b.ToTable("purchase_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_orders_approval", "approval_status IN ('Pending','Authorized','Rejected')");
+
+                            t.HasCheckConstraint("ck_purchase_orders_charges", "freight >= 0 AND packing_forwarding >= 0 AND insurance >= 0 AND other_charges >= 0");
+
+                            t.HasCheckConstraint("ck_purchase_orders_status", "status IN ('Pending','Completed','Short Closed','Cancelled')");
+
+                            t.HasCheckConstraint("ck_purchase_orders_type", "po_type IN ('Purchase','Subcontract')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("discount_percent");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<int>("ReceivedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("received_qty");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_order_lines");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_purchase_order_lines_product_id");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .HasDatabaseName("ix_purchase_order_lines_po");
+
+                    b.HasIndex("OrganizationId", "ProductId")
+                        .HasDatabaseName("ix_purchase_order_lines_org_prod");
+
+                    b.ToTable("purchase_order_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_order_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_purchase_order_lines_rate", "rate >= 0 AND discount_percent >= 0 AND discount_percent <= 100 AND tax_rate >= 0 AND tax_rate <= 100");
+
+                            t.HasCheckConstraint("ck_purchase_order_lines_received", "received_qty >= 0");
                         });
                 });
 
@@ -2454,6 +5786,54 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 165,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 65,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 166,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 66,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 167,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 67,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 168,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 68,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 109,
                             CanDelete = false,
                             CanRead = true,
@@ -2462,6 +5842,66 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 9,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 162,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 62,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 160,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 60,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 158,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 58,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 159,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 59,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 157,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 57,
                             RoleId = 1
                         },
                         new
@@ -2490,6 +5930,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 161,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 61,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 113,
                             CanDelete = true,
                             CanRead = true,
@@ -2502,6 +5954,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 163,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 63,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 128,
                             CanDelete = true,
                             CanRead = true,
@@ -2510,6 +5974,18 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 28,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 164,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 64,
                             RoleId = 1
                         },
                         new
@@ -2562,6 +6038,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 156,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 56,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 131,
                             CanDelete = true,
                             CanRead = true,
@@ -2598,6 +6086,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 155,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 55,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 116,
                             CanDelete = true,
                             CanRead = true,
@@ -2606,6 +6106,18 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 16,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 154,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 54,
                             RoleId = 1
                         },
                         new
@@ -3090,6 +6602,54 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 465,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 65,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 466,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 66,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 467,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 67,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 468,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 68,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 409,
                             CanDelete = false,
                             CanRead = false,
@@ -3098,6 +6658,66 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = false,
                             PageId = 9,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 462,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 62,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 460,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 60,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 458,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 58,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 459,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 59,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 457,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 57,
                             RoleId = 4
                         },
                         new
@@ -3126,6 +6746,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 461,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 61,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 413,
                             CanDelete = false,
                             CanRead = true,
@@ -3138,6 +6770,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 463,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 63,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 428,
                             CanDelete = false,
                             CanRead = true,
@@ -3146,6 +6790,18 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 28,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 464,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 64,
                             RoleId = 4
                         },
                         new
@@ -3198,6 +6854,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 456,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 56,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 431,
                             CanDelete = false,
                             CanRead = true,
@@ -3234,6 +6902,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 455,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 55,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 416,
                             CanDelete = false,
                             CanRead = true,
@@ -3242,6 +6922,18 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 16,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 454,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 54,
                             RoleId = 4
                         },
                         new
@@ -3726,6 +7418,54 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 265,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 65,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 266,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 66,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 267,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 67,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 268,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 68,
+                            RoleId = 2
+                        },
+                        new
+                        {
                             Id = 209,
                             CanDelete = false,
                             CanRead = false,
@@ -3734,6 +7474,66 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = false,
                             PageId = 9,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 262,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 62,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 260,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 60,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 258,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 58,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 259,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 59,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 257,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 57,
                             RoleId = 2
                         },
                         new
@@ -3762,6 +7562,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 261,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 61,
+                            RoleId = 2
+                        },
+                        new
+                        {
                             Id = 213,
                             CanDelete = false,
                             CanRead = false,
@@ -3774,14 +7586,38 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
-                            Id = 228,
+                            Id = 263,
                             CanDelete = false,
-                            CanRead = false,
+                            CanRead = true,
                             CanUpdate = false,
                             CanWrite = false,
                             IsRestricted = false,
-                            IsVisible = false,
+                            IsVisible = true,
+                            PageId = 63,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 228,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
                             PageId = 28,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 264,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 64,
                             RoleId = 2
                         },
                         new
@@ -3834,6 +7670,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 256,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 56,
+                            RoleId = 2
+                        },
+                        new
+                        {
                             Id = 231,
                             CanDelete = false,
                             CanRead = false,
@@ -3870,6 +7718,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 255,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 55,
+                            RoleId = 2
+                        },
+                        new
+                        {
                             Id = 216,
                             CanDelete = false,
                             CanRead = false,
@@ -3878,6 +7738,18 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = false,
                             PageId = 16,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 254,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 54,
                             RoleId = 2
                         },
                         new
@@ -3920,11 +7792,11 @@ namespace Erp.Api.Data.Migrations
                         {
                             Id = 236,
                             CanDelete = false,
-                            CanRead = false,
+                            CanRead = true,
                             CanUpdate = false,
                             CanWrite = false,
                             IsRestricted = false,
-                            IsVisible = false,
+                            IsVisible = true,
                             PageId = 36,
                             RoleId = 2
                         },
@@ -4254,6 +8126,11 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
 
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency_code");
+
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid")
                         .HasColumnName("customer_id");
@@ -4261,6 +8138,15 @@ namespace Erp.Api.Data.Migrations
                     b.Property<Guid?>("CustomerPoId")
                         .HasColumnType("uuid")
                         .HasColumnName("customer_po_id");
+
+                    b.Property<Guid?>("DeliveryChallanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivery_challan_id");
+
+                    b.Property<string>("DestinationCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("destination_country");
 
                     b.Property<decimal>("DiscountTotal")
                         .HasPrecision(16, 2)
@@ -4271,6 +8157,16 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
+                    b.Property<decimal?>("ExchangeRate")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("numeric(12,4)")
+                        .HasColumnName("exchange_rate");
+
+                    b.Property<string>("ExportTaxMode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("export_tax_mode");
+
                     b.Property<decimal>("GrandTotal")
                         .HasPrecision(16, 2)
                         .HasColumnType("numeric(16,2)")
@@ -4279,6 +8175,14 @@ namespace Erp.Api.Data.Migrations
                     b.Property<DateOnly>("InvoiceDate")
                         .HasColumnType("date")
                         .HasColumnName("invoice_date");
+
+                    b.Property<string>("InvoiceType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Domestic")
+                        .HasColumnName("invoice_type");
 
                     b.Property<string>("Number")
                         .IsRequired()
@@ -4289,6 +8193,16 @@ namespace Erp.Api.Data.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
+
+                    b.Property<string>("PortOfDischarge")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("port_of_discharge");
+
+                    b.Property<string>("PortOfLoading")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("port_of_loading");
 
                     b.Property<Guid?>("PrintTemplateId")
                         .HasColumnType("uuid")
@@ -4308,6 +8222,15 @@ namespace Erp.Api.Data.Migrations
                         .HasMaxLength(800)
                         .HasColumnType("character varying(800)")
                         .HasColumnName("shipping_address");
+
+                    b.Property<DateOnly?>("ShippingBillDate")
+                        .HasColumnType("date")
+                        .HasColumnName("shipping_bill_date");
+
+                    b.Property<string>("ShippingBillNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("shipping_bill_no");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4344,6 +8267,9 @@ namespace Erp.Api.Data.Migrations
                     b.HasIndex("CustomerPoId")
                         .HasDatabaseName("ix_sales_invoices_po");
 
+                    b.HasIndex("DeliveryChallanId")
+                        .HasDatabaseName("ix_sales_invoices_dc");
+
                     b.HasIndex("PrintTemplateId")
                         .HasDatabaseName("ix_sales_invoices_print_template_id");
 
@@ -4365,7 +8291,11 @@ namespace Erp.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_sales_invoices_due_date", "due_date >= invoice_date");
 
+                            t.HasCheckConstraint("ck_sales_invoices_export", "(invoice_type = 'Domestic' AND currency_code IS NULL AND exchange_rate IS NULL AND export_tax_mode IS NULL) OR (invoice_type = 'Export' AND currency_code IS NOT NULL AND exchange_rate > 0 AND export_tax_mode IN ('LUT','IGST'))");
+
                             t.HasCheckConstraint("ck_sales_invoices_status", "status IN ('Draft','Submitted','Cancelled')");
+
+                            t.HasCheckConstraint("ck_sales_invoices_type", "invoice_type IN ('Domestic','Export')");
                         });
                 });
 
@@ -4387,14 +8317,28 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("numeric(14,4)")
                         .HasColumnName("cost_rate");
 
+                    b.Property<decimal>("CreditedAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("credited_amount");
+
                     b.Property<Guid?>("CustomerPoLineId")
                         .HasColumnType("uuid")
                         .HasColumnName("customer_po_line_id");
+
+                    b.Property<Guid?>("DeliveryChallanLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivery_challan_line_id");
 
                     b.Property<decimal>("DiscountPercent")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("discount_percent");
+
+                    b.Property<decimal?>("ForeignRate")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("foreign_rate");
 
                     b.Property<string>("HsnCode")
                         .HasMaxLength(20)
@@ -4422,6 +8366,10 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("rate");
 
+                    b.Property<int>("ReturnedQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("returned_qty");
+
                     b.Property<Guid>("SalesInvoiceId")
                         .HasColumnType("uuid")
                         .HasColumnName("sales_invoice_id");
@@ -4447,6 +8395,9 @@ namespace Erp.Api.Data.Migrations
                     b.HasIndex("CustomerPoLineId")
                         .HasDatabaseName("ix_sales_invoice_lines_po_line");
 
+                    b.HasIndex("DeliveryChallanLineId")
+                        .HasDatabaseName("ix_sales_invoice_lines_dc_line");
+
                     b.HasIndex("ProductId")
                         .HasDatabaseName("ix_sales_invoice_lines_product_id");
 
@@ -4458,9 +8409,223 @@ namespace Erp.Api.Data.Migrations
 
                     b.ToTable("sales_invoice_lines", null, t =>
                         {
+                            t.HasCheckConstraint("ck_sales_invoice_lines_credited", "returned_qty >= 0 AND returned_qty <= quantity AND credited_amount >= 0 AND credited_amount <= amount");
+
                             t.HasCheckConstraint("ck_sales_invoice_lines_quantity", "quantity > 0");
 
                             t.HasCheckConstraint("ck_sales_invoice_lines_rates", "rate >= 0 AND discount_percent >= 0 AND discount_percent <= 100 AND tax_rate >= 0 AND tax_rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SalesQuotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("ApprovalRemarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("approval_remarks");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("approval_status");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_user_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("DeliveryTerms")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("delivery_terms");
+
+                    b.Property<Guid?>("EnquiryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enquiry_id");
+
+                    b.Property<string>("EnquiryRef")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("enquiry_ref");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<string>("LostReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("lost_reason");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("PaymentTerms")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("payment_terms");
+
+                    b.Property<DateOnly>("QuoteDate")
+                        .HasColumnType("date")
+                        .HasColumnName("quote_date");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sales_quotations");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_sales_quotations_customer_id");
+
+                    b.HasIndex("EnquiryId")
+                        .HasDatabaseName("ix_sales_quotations_enquiry");
+
+                    b.HasIndex("OrganizationId", "ApprovalStatus")
+                        .HasDatabaseName("ix_sales_quotations_org_approval");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_sales_quotations_org_created");
+
+                    b.HasIndex("OrganizationId", "CustomerId")
+                        .HasDatabaseName("ix_sales_quotations_org_customer");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_sales_quotations_org_number");
+
+                    b.ToTable("sales_quotations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sales_quotations_approval", "approval_status IN ('Pending','Authorized','Rejected')");
+
+                            t.HasCheckConstraint("ck_sales_quotations_status", "status IN ('Open','Won','Lost')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SalesQuotationLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<Guid>("SalesQuotationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_quotation_id");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sales_quotation_lines");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_sales_quotation_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_sales_quotation_lines_product_id");
+
+                    b.HasIndex("SalesQuotationId")
+                        .HasDatabaseName("ix_sales_quotation_lines_quotation");
+
+                    b.ToTable("sales_quotation_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sales_quotation_lines_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_sales_quotation_lines_rate", "rate >= 0 AND tax_rate >= 0 AND tax_rate <= 100");
                         });
                 });
 
@@ -4836,6 +9001,330 @@ namespace Erp.Api.Data.Migrations
                     b.ToTable("stores", (string)null);
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.StoreCreditNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("GoodsReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_id");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<DateOnly>("ScnDate")
+                        .HasColumnType("date")
+                        .HasColumnName("scn_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TotalValue")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("total_value");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_credit_notes");
+
+                    b.HasIndex("GoodsReceiptId")
+                        .HasDatabaseName("ix_store_credit_notes_grn");
+
+                    b.HasIndex("StoreId")
+                        .HasDatabaseName("ix_store_credit_notes_store_id");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_store_credit_notes_vendor_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_store_credit_notes_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_store_credit_notes_org_number");
+
+                    b.ToTable("store_credit_notes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_store_credit_notes_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.StoreCreditNoteLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("GoodsReceiptLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goods_receipt_line_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<Guid>("StoreCreditNoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_credit_note_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_credit_note_lines");
+
+                    b.HasIndex("GoodsReceiptLineId")
+                        .HasDatabaseName("ix_store_credit_note_lines_grn_line");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_store_credit_note_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_store_credit_note_lines_product_id");
+
+                    b.HasIndex("StoreCreditNoteId")
+                        .HasDatabaseName("ix_store_credit_note_lines_scn");
+
+                    b.ToTable("store_credit_note_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_store_credit_note_lines_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SubcontractChallan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateOnly>("ChallanDate")
+                        .HasColumnType("date")
+                        .HasColumnName("challan_date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<decimal>("TotalValue")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("total_value");
+
+                    b.Property<string>("VehicleNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("vehicle_no");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_subcontract_challans");
+
+                    b.HasIndex("PurchaseOrderId")
+                        .HasDatabaseName("ix_subcontract_challans_po");
+
+                    b.HasIndex("StoreId")
+                        .HasDatabaseName("ix_subcontract_challans_store_id");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_subcontract_challans_vendor_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_subcontract_challans_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subcontract_challans_org_number");
+
+                    b.ToTable("subcontract_challans", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_subcontract_challans_status", "status IN ('Draft','Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SubcontractChallanLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<Guid>("PurchaseOrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_order_line_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("remarks");
+
+                    b.Property<Guid>("SubcontractChallanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subcontract_challan_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_subcontract_challan_lines");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_subcontract_challan_lines_organization_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_subcontract_challan_lines_product_id");
+
+                    b.HasIndex("PurchaseOrderLineId")
+                        .HasDatabaseName("ix_subcontract_challan_lines_po_line");
+
+                    b.HasIndex("SubcontractChallanId")
+                        .HasDatabaseName("ix_subcontract_challan_lines_challan");
+
+                    b.ToTable("subcontract_challan_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_subcontract_challan_lines_quantity", "quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.TrustedDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5163,6 +9652,118 @@ namespace Erp.Api.Data.Migrations
                     b.ToTable("user_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.Vendor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("BankAccountNo")
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)")
+                        .HasColumnName("bank_account_no");
+
+                    b.Property<string>("BankIfsc")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("bank_ifsc");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("ContactPerson")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("contact_person");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Pan")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("pan");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("payment_terms_days");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("postal_code");
+
+                    b.Property<string>("State")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tax_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vendors");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .HasDatabaseName("ix_vendors_org_name");
+
+                    b.ToTable("vendors", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vendors_payment_terms", "payment_terms_days >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.WorkOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5352,6 +9953,77 @@ namespace Erp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.Bom", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_boms_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_boms_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BomLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Bom", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("BomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_lines_boms_bom_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_lines_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BomOperation", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Bom", null)
+                        .WithMany("Operations")
+                        .HasForeignKey("BomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_operations_boms_bom_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_operations_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.ManufacturingProcess", "Process")
+                        .WithMany()
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bom_operations_processes_process_id");
+
+                    b.Navigation("Process");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.ChatConversation", b =>
                 {
                     b.HasOne("Erp.Api.Domain.User", null)
@@ -5447,6 +10119,126 @@ namespace Erp.Api.Data.Migrations
                         .HasConstraintName("fk_chat_user_keys_users_user_id");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.ChecklistAnswer", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_checklist_answers_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.ChecklistQuestion", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_checklist_answers_checklist_questions_question_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ChecklistQuestion", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_checklist_questions_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CreditNote", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_notes_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_notes_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_credit_notes_stores_store_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CreditNoteLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.CreditNote", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("CreditNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_note_lines_credit_notes_credit_note_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_note_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_note_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.SalesInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_note_lines_sales_invoices_sales_invoice_id");
+
+                    b.HasOne("Erp.Api.Domain.SalesInvoiceLine", null)
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_note_lines_sales_invoice_lines_sales_invoice_line_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Currency", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_currencies_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CurrencyRate", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Currency", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("CurrencyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_currency_rates_currencies_currency_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_currency_rates_organizations_organization_id");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.Customer", b =>
                 {
                     b.HasOne("Erp.Api.Domain.Organization", null)
@@ -5455,6 +10247,58 @@ namespace Erp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_customers_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CustomerEnquiry", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_enquiries_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.Lead", "Lead")
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_enquiries_leads_lead_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_enquiries_organizations_organization_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Lead");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CustomerEnquiryLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.CustomerEnquiry", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("CustomerEnquiryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_enquiry_lines_customer_enquiries_customer_enquiry_");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_enquiry_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_enquiry_lines_products_product_id");
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.CustomerPo", b =>
@@ -5473,7 +10317,32 @@ namespace Erp.Api.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_customer_pos_organizations_organization_id");
 
+                    b.HasOne("Erp.Api.Domain.SalesQuotation", "Quotation")
+                        .WithMany()
+                        .HasForeignKey("QuotationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_pos_sales_quotations_quotation_id");
+
                     b.Navigation("Customer");
+
+                    b.Navigation("Quotation");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CustomerPoAmendment", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.CustomerPo", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerPoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_po_amendments_customer_pos_customer_po_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_po_amendments_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.CustomerPoLine", b =>
@@ -5502,6 +10371,133 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.DebitNote", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_debit_notes_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_debit_notes_vendors_vendor_id");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DebitNoteLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.DebitNote", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("DebitNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_debit_note_lines_debit_notes_debit_note_id");
+
+                    b.HasOne("Erp.Api.Domain.GoodsReceiptLine", null)
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_debit_note_lines_goods_receipt_lines_goods_receipt_line_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_debit_note_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_debit_note_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseBillLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseBillLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_debit_note_lines_purchase_bill_lines_purchase_bill_line_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DeliveryChallan", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challans_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.CustomerPo", "CustomerPo")
+                        .WithMany()
+                        .HasForeignKey("CustomerPoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challans_customer_pos_customer_po_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challans_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challans_stores_store_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("CustomerPo");
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DeliveryChallanLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.CustomerPoLine", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerPoLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challan_lines_customer_po_lines_customer_po_line_id");
+
+                    b.HasOne("Erp.Api.Domain.DeliveryChallan", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("DeliveryChallanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challan_lines_delivery_challans_delivery_challan_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challan_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_challan_lines_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.DocumentSeries", b =>
                 {
                     b.HasOne("Erp.Api.Domain.Organization", null)
@@ -5510,6 +10506,301 @@ namespace Erp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_document_series_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.GoodsReceipt", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipts_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipts_purchase_orders_purchase_order_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipts_vendors_vendor_id");
+
+                    b.Navigation("PurchaseOrder");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.GoodsReceiptLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.GoodsReceipt", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("GoodsReceiptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_lines_goods_receipts_goods_receipt_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goods_receipt_lines_purchase_order_lines_purchase_order_lin");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.HsnCode", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_hsn_codes_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ItemCategory", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_categories_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourChallan", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_challans_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.LabourWorkOrder", "LabourWorkOrder")
+                        .WithMany()
+                        .HasForeignKey("LabourWorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_challans_labour_work_orders_labour_work_order_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_challans_organizations_organization_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("LabourWorkOrder");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourChallanLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.LabourChallan", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("LabourChallanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_challan_lines_labour_challans_labour_challan_id");
+
+                    b.HasOne("Erp.Api.Domain.LabourWorkOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("LabourWorkOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_challan_lines_labour_work_order_lines_labour_work_or");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_challan_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_challan_lines_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourInvoice", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_invoices_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.LabourChallan", "LabourChallan")
+                        .WithMany()
+                        .HasForeignKey("LabourChallanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_invoices_labour_challans_labour_challan_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_invoices_organizations_organization_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("LabourChallan");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourInvoiceLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.LabourChallanLine", null)
+                        .WithMany()
+                        .HasForeignKey("LabourChallanLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_invoice_lines_labour_challan_lines_labour_challan_li");
+
+                    b.HasOne("Erp.Api.Domain.LabourInvoice", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("LabourInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_invoice_lines_labour_invoices_labour_invoice_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_invoice_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_invoice_lines_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourWorkOrder", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_work_orders_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_work_orders_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_work_orders_stores_store_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourWorkOrderLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.LabourWorkOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("LabourWorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_work_order_lines_labour_work_orders_labour_work_orde");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_work_order_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_labour_work_order_lines_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Lead", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_leads_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_leads_organizations_organization_id");
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ManufacturingProcess", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_processes_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Material", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_materials_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.MenuGroup", b =>
@@ -5590,6 +10881,12 @@ namespace Erp.Api.Data.Migrations
 
             modelBuilder.Entity("Erp.Api.Domain.Product", b =>
                 {
+                    b.HasOne("Erp.Api.Domain.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_products_materials_material_id");
+
                     b.HasOne("Erp.Api.Domain.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
@@ -5603,7 +10900,181 @@ namespace Erp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_products_uoms_uom_id");
 
+                    b.Navigation("Material");
+
                     b.Navigation("Uom");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ProformaInvoice", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proforma_invoices_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.CustomerPo", "CustomerPo")
+                        .WithMany()
+                        .HasForeignKey("CustomerPoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proforma_invoices_customer_pos_customer_po_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_proforma_invoices_organizations_organization_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("CustomerPo");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ProformaInvoiceLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.CustomerPoLine", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerPoLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proforma_invoice_lines_customer_po_lines_customer_po_line_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_proforma_invoice_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_proforma_invoice_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.ProformaInvoice", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ProformaInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_proforma_invoice_lines_proforma_invoices_proforma_invoice_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseBill", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bills_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bills_vendors_vendor_id");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseBillLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.GoodsReceipt", null)
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bill_lines_goods_receipts_goods_receipt_id");
+
+                    b.HasOne("Erp.Api.Domain.GoodsReceiptLine", null)
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bill_lines_goods_receipt_lines_goods_receipt_line_");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bill_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bill_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseBill", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("PurchaseBillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bill_lines_purchase_bills_purchase_bill_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_bill_lines_purchase_order_lines_purchase_order_lin");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseOrder", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_orders_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_orders_vendors_vendor_id");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseOrderLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_order_lines_purchase_orders_purchase_order_id");
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.RolePagePermission", b =>
@@ -5644,6 +11115,12 @@ namespace Erp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_sales_invoices_customer_pos_customer_po_id");
 
+                    b.HasOne("Erp.Api.Domain.DeliveryChallan", "DeliveryChallan")
+                        .WithMany()
+                        .HasForeignKey("DeliveryChallanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_invoices_delivery_challans_delivery_challan_id");
+
                     b.HasOne("Erp.Api.Domain.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
@@ -5668,6 +11145,8 @@ namespace Erp.Api.Data.Migrations
 
                     b.Navigation("CustomerPo");
 
+                    b.Navigation("DeliveryChallan");
+
                     b.Navigation("Store");
                 });
 
@@ -5678,6 +11157,12 @@ namespace Erp.Api.Data.Migrations
                         .HasForeignKey("CustomerPoLineId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_sales_invoice_lines_customer_po_lines_customer_po_line_id");
+
+                    b.HasOne("Erp.Api.Domain.DeliveryChallanLine", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryChallanLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_invoice_lines_delivery_challan_lines_delivery_challan");
 
                     b.HasOne("Erp.Api.Domain.Organization", null)
                         .WithMany()
@@ -5699,6 +11184,59 @@ namespace Erp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_sales_invoice_lines_sales_invoices_sales_invoice_id");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SalesQuotation", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_quotations_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.CustomerEnquiry", "Enquiry")
+                        .WithMany()
+                        .HasForeignKey("EnquiryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_quotations_customer_enquiries_enquiry_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_quotations_organizations_organization_id");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Enquiry");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SalesQuotationLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_quotation_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_quotation_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.SalesQuotation", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SalesQuotationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sales_quotation_lines_sales_quotations_sales_quotation_id");
 
                     b.Navigation("Product");
                 });
@@ -5821,6 +11359,146 @@ namespace Erp.Api.Data.Migrations
                         .HasConstraintName("fk_stores_organizations_organization_id");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.StoreCreditNote", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.GoodsReceipt", "GoodsReceipt")
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_notes_goods_receipts_goods_receipt_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_notes_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_notes_stores_store_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_notes_vendors_vendor_id");
+
+                    b.Navigation("GoodsReceipt");
+
+                    b.Navigation("Store");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.StoreCreditNoteLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.GoodsReceiptLine", null)
+                        .WithMany()
+                        .HasForeignKey("GoodsReceiptLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_note_lines_goods_receipt_lines_goods_receipt_l");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_note_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_note_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.StoreCreditNote", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("StoreCreditNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_credit_note_lines_store_credit_notes_store_credit_not");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SubcontractChallan", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challans_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challans_purchase_orders_purchase_order_id");
+
+                    b.HasOne("Erp.Api.Domain.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challans_stores_store_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challans_vendors_vendor_id");
+
+                    b.Navigation("PurchaseOrder");
+
+                    b.Navigation("Store");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SubcontractChallanLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challan_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challan_lines_products_product_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challan_lines_purchase_order_lines_purchase_ord");
+
+                    b.HasOne("Erp.Api.Domain.SubcontractChallan", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SubcontractChallanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontract_challan_lines_subcontract_challans_subcontract_");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.TrustedDevice", b =>
                 {
                     b.HasOne("Erp.Api.Domain.User", "User")
@@ -5905,6 +11583,16 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.Vendor", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vendors_organizations_organization_id");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.WorkOrder", b =>
                 {
                     b.HasOne("Erp.Api.Domain.CustomerPo", "CustomerPo")
@@ -5982,6 +11670,13 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.Bom", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("Operations");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.ChatConversation", b =>
                 {
                     b.Navigation("Participants");
@@ -5992,7 +11687,52 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Keys");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.CreditNote", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Currency", b =>
+                {
+                    b.Navigation("Rates");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.CustomerEnquiry", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.CustomerPo", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DebitNote", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.DeliveryChallan", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.GoodsReceipt", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourChallan", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourInvoice", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.LabourWorkOrder", b =>
                 {
                     b.Navigation("Lines");
                 });
@@ -6002,12 +11742,42 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.ProformaInvoice", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseBill", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PurchaseOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.SalesInvoice", b =>
                 {
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.SalesQuotation", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.StockEntry", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.StoreCreditNote", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.SubcontractChallan", b =>
                 {
                     b.Navigation("Lines");
                 });

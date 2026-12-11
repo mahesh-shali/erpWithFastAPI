@@ -170,6 +170,8 @@ public sealed class WorkOrderService(ErpDbContext db, IStockPosting posting, ITe
         var po = await db.LockAsync<CustomerPo>("customer_pos", poId, "Customer P.O. not found.", ct);
         if (w.Status == DocStatus.Draft && po.Status != CustomerPoStatus.Confirmed)
             throw new DomainException($"P.O. {po.Number} is {po.Status.ToLowerInvariant()}; work orders need a confirmed P.O.");
+        // Submitting waits for a pending amendment; cancelling a completed work order doesn't.
+        if (w.Status == DocStatus.Draft) CustomerPoRules.EnsureReleased(po);
         return await db.CustomerPoLines.SingleAsync(l => l.Id == lineId, ct);
     }
 
@@ -206,6 +208,7 @@ public sealed class WorkOrderService(ErpDbContext db, IStockPosting posting, ITe
             var po = await db.CustomerPos.AsNoTracking().SingleAsync(p => p.Id == line.CustomerPoId, ct);
             if (po.Status != CustomerPoStatus.Confirmed)
                 throw new DomainException($"P.O. {po.Number} is {po.Status.ToLowerInvariant()}; work orders need a confirmed P.O.");
+            CustomerPoRules.EnsureReleased(po);
             if (req.ProductId is { } p && p != line.ProductId) throw new DomainException("The item must be the P.O. line's item.");
             productId = line.ProductId;
             poId = po.Id;

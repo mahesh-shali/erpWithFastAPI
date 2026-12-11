@@ -80,6 +80,11 @@ public interface IStockPosting
     Task<IReadOnlyList<PostedMovement>> PostAsync(IReadOnlyList<StockMovement> movements, Voucher voucher, CancellationToken ct);
     /// <summary>Next number for a document prefix, e.g. ("SE") -> "SE-00001". Call inside the document's transaction.</summary>
     Task<string> NextNumberAsync(string prefix, CancellationToken ct);
+    /// <summary>
+    /// Next number of a series that restarts every financial year (April to March): "PO/001/2026-27".
+    /// Prefix at most 4 characters (the series key is prefix + "2627").
+    /// </summary>
+    Task<string> NextFyNumberAsync(string prefix, DateOnly documentDate, CancellationToken ct);
 }
 
 public sealed class StockPosting(ErpDbContext db, ITenantContext tenant, TimeProvider clock) : IStockPosting
@@ -193,7 +198,18 @@ public sealed class StockPosting(ErpDbContext db, ITenantContext tenant, TimePro
         return posted;
     }
 
-    public async Task<string> NextNumberAsync(string prefix, CancellationToken ct)
+    public async Task<string> NextFyNumberAsync(string prefix, DateOnly documentDate, CancellationToken ct)
+    {
+        if (prefix.Length is 0 or > 4) throw new ArgumentException("A financial-year prefix has 1 to 4 characters.", nameof(prefix));
+        var y = FinancialYear.StartYear(documentDate);
+        var n = await NextAsync($"{prefix}{y % 100:00}{(y + 1) % 100:00}", ct);
+        return $"{prefix}/{n:000}/{FinancialYear.Label(documentDate)}";
+    }
+
+    public async Task<string> NextNumberAsync(string prefix, CancellationToken ct) => $"{prefix}-{await NextAsync(prefix, ct):00000}";
+
+    /// <summary>Takes the next value of one document_series row (atomic upsert; in the caller's transaction if any).</summary>
+    private async Task<int> NextAsync(string seriesKey, CancellationToken ct)
     {
         var conn = db.Database.GetDbConnection();
         if (conn.State != System.Data.ConnectionState.Open) await db.Database.OpenConnectionAsync(ct);
@@ -205,8 +221,7 @@ public sealed class StockPosting(ErpDbContext db, ITenantContext tenant, TimePro
             RETURNING next_number - 1
             """;
         cmd.Parameters.Add(new NpgsqlParameter("org", Org));
-        cmd.Parameters.Add(new NpgsqlParameter("prefix", prefix));
-        var n = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
-        return $"{prefix}-{n:00000}";
+        cmd.Parameters.Add(new NpgsqlParameter("prefix", seriesKey));
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 }

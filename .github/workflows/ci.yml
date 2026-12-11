@@ -2,7 +2,7 @@ name: CI
 
 # Test phases:
 #   Phase 1  Static     - lint, typecheck (fast, fail early)
-#   Phase 2  Unit       - .NET xUnit, pytest (mocked LLM), Vitest
+#   Phase 2  Unit       - .NET xUnit, pytest (mocked LLM), Vitest, ml pipelines (CPU) + erp-tiny image build
 #   Phase 3  Integration- .NET + Testcontainers Postgres/Redis; pytest vs real Postgres (RLS)
 #   Phase 4  E2E        - full docker-compose stack + Playwright
 #   Phase 5  Load       - k6 smoke load test against the stack (main branch only)
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install ruff==0.8.4 && ruff check ai-service
+      - run: pip install ruff==0.8.4 && ruff check ai-service ml
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci && npm run typecheck
@@ -52,6 +52,27 @@ jobs:
         with: { python-version: '3.12', cache: pip }
       - run: pip install -r requirements-dev.txt
       - run: pytest -m "not integration" --cov=app --cov-fail-under=85
+
+  # ml/: the LoRA pipeline and erp-tiny (from scratch) on CPU, with tiny models: no GPU, database or downloads.
+  # Then the erp-tiny production image (ml/deploy-tiny) is built, so a broken Dockerfile fails here, not on Render.
+  unit-ml:
+    needs: static
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: ml } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            ml/requirements-ci.txt
+            ai-service/requirements.txt
+      - run: pip install -r requirements-ci.txt
+      - run: python -m pytest -q
+      - name: Build the erp-tiny image (ml/deploy-tiny)
+        run: docker build -f ml/deploy-tiny/Dockerfile -t erp-tiny .
+        working-directory: .
 
   unit-frontend:
     needs: static

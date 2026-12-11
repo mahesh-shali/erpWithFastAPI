@@ -18,6 +18,11 @@ Multi-tenant ERP with an AI chatbot that answers business questions by generatin
 | `load-tests/` | k6, Go (`conn-soak`) | Load profiles; results in `load-tests/results/` |
 | `ml/` | PyTorch, PEFT (LoRA), Ollama, own `.venv` | Fine-tunes the chat's "Local model" on its own answer key (`erp_ml/gold.py`: correct SQL per question template, run on your DB by `synth`; no Groq needed, `--teacher` adds it): `python -m erp_ml.pipeline`; `erp_ml/scratch/` = "erp-tiny", a 17.5M-param model trained from random weights: pretrained on public English (TinyStories + SODA, downloaded to `ml/data/corpus/`), then fine-tuned on the answer key, small talk and maths written as a `<calc>` expression that Python computes (`python -m erp_ml.scratch`, served OpenAI-compatible on :8001 by `erp_ml.scratch.serve`); `ml/deploy/` = Render model server for erp-sql (Ollama behind Caddy auth, paid plan); `ml/deploy-tiny/` = erp-tiny on the free plan (`render.yaml` service `erpwithfastapi-tiny`, weights from a private HF repo via `erp_ml.scratch.publish`). See [ml/README.md](ml/README.md); `data/`, `outputs/` are gitignored |
 
+**Roadmap.** The product is being extended to the full manufacturing ERP described on 2026-12-09 (order-to-cash,
+procure-to-pay, planning, shop floor, QC, maintenance, HR, accounts, reports). [ROADMAP.md](ROADMAP.md) lists the
+phases, the deliberate differences from that description, and **"Where we left off"**: read it before starting
+feature work, and update its status table and that section before ending a session.
+
 `db/init/*.sql` is **legacy and unused** (nothing references it; it still has the old `users.role` text column).
 The schema source of truth is `backend/src/Erp.Api/Data/Migrations/`.
 
@@ -62,7 +67,7 @@ dotnet run --project backend/src/Erp.Api -- --migrate [--seed]             # app
 ```
 
 CI (`.github/workflows/ci.yml`) gates phases: static → unit → integration → Playwright e2e → k6 smoke (main only),
-plus a separate `desktop` job (typecheck, vitest, build, Electron e2e).
+plus a separate `desktop` job (typecheck, vitest, build, Electron e2e); `unit-ml` runs `ml/tests` on CPU (`ml/requirements-ci.txt`: CPU PyTorch, no CUDA) and builds the `ml/deploy-tiny` image, and `static` also runs `ruff check ml`.
 `deploy.yml` runs migrations against prod, then triggers Render deploy hooks. **If the `RENDER_DEPLOY_HOOK` /
 `RENDER_DEPLOY_HOOK_AI` secrets are missing it only warns and still goes green** (DB migrated, API/AI not redeployed),
 and it never redeploys the static site (`erpwithfastapi`, which relies on Render's own `checksPass` auto-deploy). After a
@@ -122,19 +127,103 @@ for a user depend on page rights (`PAGE_TABLES` in `sql_guard.py`).
 
 **Sales flow** (make-to-order; README § Sales flow). Master › Inventory › **Items** (page key still `products`,
 route `/master/items`; `/master/products` redirects) carries the item details (type, HSN, GST %, standard cost, reorder
-level, drawing no., `IsActive`). **Customer P.O.** (`CustomerPoService`, `CPO-`): Draft → Confirmed → Completed / Cancelled.
+level, drawing no., `IsActive`). **Customer P.O.** (`CustomerPoService`, `CPO-`): Draft → Confirmed → Completed / Cancelled; a draft has
+`approval_status` Pending and is confirmed only by **authorizing** it (`ApprovalService` type `customer-po`, the same Lock that
+work orders and invoices take; rejected = stays a draft until saved again; there is no confirm endpoint). A **confirmed**
+P.O. can be **amended** (`PUT` with `amendmentReason`, lines carry `lineId`; `CustomerPoService.AmendAsync`): the first change after
+an authorization starts amendment n + 1 (`customer_pos.amendment_no`, row in `customer_po_amendments` with the replaced version as
+JSON), approval goes back to Pending while the status stays Confirmed, and `CustomerPoRules.EnsureReleased` refuses raising or
+submitting any work order, challan, invoice or proforma until the approval handler authorizes it (call it in any new document
+raised from a P.O.); lines with documents keep their item and quantity ≥ produced / dispatched / invoiced, new lines get numbers
+after the highest one, the customer can't change. A **confirmed**
+P.O. gets a **contract review** (`PUT /api/customer-pos/{id}/contract-review`: Accepted / Accepted with Deviations / Not
+Accepted) and then a **risk analysis** (`/risk-analysis`: Low / Medium / High), both under the P.O. lock, answers in
+`checklist_answers` (Not Accepted clears the risk analysis); they are records only and block nothing.
+**Before the quotation** (`Services/CrmService.cs`, `Domain/Crm.cs`): **Lead** (page `leads`, `LD/`) → Converted (creates or
+links a customer) / Lost; **Customer Enquiry** (page `enquiries`, `EN/`; lines = master item or description) with a
+**feasibility study**; a quotation made with `EnquiryId` needs it Open + Feasible and marks it Quoted (lock order enquiry, then
+quotation; deleting the quotation re-opens it); editing a studied enquiry's customer/lines resets feasibility. Checklist
+questions live in `checklist_questions` (page `checklists`, Master › General; kinds Feasibility, Contract Review, Risk
+Analysis) and answers in `checklist_answers` (kind + document id, question text copied) via `Checklists.Validate` /
+`ReplaceAsync` and the `ChecklistEditor` component; reuse them for any new checklist on a document. The AI can't query these tables yet.
+**Quotation** (`QuotationService`, page `quotations`, `QT/001/2026-27`): Open (approval type `quotation`, editable until
+authorized) → Won when a Customer P.O. is created with its `QuotationId` (locked quotation then P.O.; deleting that draft P.O.
+re-opens it) or Lost (reason).
 **Work Order** (`WorkOrderService`, `WO-`, page `work-orders`) produces a P.O. line or stock: submit issues materials and
 receives the item at (materials + other cost) / qty via `StockMovement.RateFromConsumed`. **Sales Invoice**
-(`SalesInvoiceService`, `SI-`): submit issues stock and raises `customer_po_lines.invoiced_qty`; the P.O. completes when
-all lines are invoiced; print layout at `/sales/invoices/:id/print` (outside `Layout`, `@media print` in `styles.css`),
+(`SalesInvoiceService`, `SI-`): submit issues stock and raises `customer_po_lines.invoiced_qty` **and** `dispatched_qty`
+(a direct invoice bills only quantity − dispatched); the P.O. completes when all lines are invoiced. **Proforma Invoice** (`ProformaInvoiceService`, page `proforma-invoices`, `PI/001/2026-27`): from a confirmed P.O., P.O. rate/GST,
+advance %; Draft → Submitted ("Issued") → Cancelled; no stock, no P.O. quantities, only its own row locked; a live one blocks P.O.
+cancel; built-in print `/sales/proforma-invoices/:id/print`. **Export invoice** = a sales invoice with `invoice_type` Export
+(same numbers, stock and P.O. rules): `currency_code` from the **Currency master** (page `currencies`, `CurrencyService`,
+`currency_rates` ₹ per date, never INR), `exchange_rate` frozen on the invoice (typed or the latest rate on or before the
+date, `GET /api/currencies/rate`), `export_tax_mode` LUT (GST 0) or IGST (always inter-state); each line keeps `foreign_rate`
+and its rupee `rate` = round(foreign × exchange, 2), so every amount stays in rupees. Print templates don't see export fields yet.
+**Credit Note** (`CreditNoteService`, page `credit-notes`, `CN/001/2026-27`) mirrors the Debit Note on issued invoice lines:
+*Sales Return* posts the goods back in (`VoucherType.CreditNote`, invoice line cost rate, raises `returned_qty`), *Rate
+Difference* moves no stock; both raise `sales_invoice_lines.credited_amount` ≤ `amount`. Lock order note, then invoices in id
+order; a live note blocks invoice cancel; P.O. quantities don't change. **Labour work** (job work on customer material,
+`Services/LabourWorkService.cs`, `Domain/Labour.cs`, screens `pages/sales/LabourPages.tsx`): **Labour Work Order** (page
+`labour-work-orders`, `LW/001/2026-27`, the "GRN cum DC": customer's challan no., store, lines = item + process + labour rate +
+GST + SAC) Draft → Submitted ("Received") → Completed / Cancelled; **Labour Delivery Challan** (page `labour-challans`,
+`LDC/001/2026-27`) returns material and raises `labour_work_order_lines.returned_qty`; **Labour Invoice** (page
+`labour-work-invoices`, `LI/001/2026-27`) bills one submitted challan, raising `labour_challan_lines.invoiced_qty`. **None of
+it touches the stock ledger** (the material is the customer's; zero-value receipts would drag down our moving-average rate),
+which replaces the description's labour Store Credit Note. Lock order invoice, then challan, then order. **Delivery Challan**
+(`DeliveryChallanService`, page `delivery-challans`, `DC/001/2026-27`) dispatches first: submit posts the stock out
+(`VoucherType.DeliveryChallan`) and raises `dispatched_qty`, lock order challan, then P.O.; an invoice made from it
+(`DeliveryChallanId` + line `DeliveryChallanLineId`) moves no stock, takes the challan's cost rate and raises
+`delivery_challan_lines.invoiced_qty` under the P.O. lock only (never lock the challan from an invoice). Print layout at `/sales/invoices/:id/print` (outside `Layout`, `@media print` in `styles.css`),
 company details from Settings › Company (`organizations` columns, `api/company`). **Stock Details** (`StockDetailsService`):
-on hand − committed (confirmed P.O.s not yet invoiced) = available. Domain in `Domain/Sales.cs`, mapping in
+on hand − committed (confirmed P.O.s not yet dispatched) = available. Domain in `Domain/Sales.cs`, mapping in
 `Data/Configurations/SalesConfigurations.cs`, helpers (`Tx.InTransactionAsync`, `Tx.LockAsync`, `Money`,
 `AmountInWords`) in `Services/SalesSupport.cs`. The AI may query the six sales tables (migration
-`ExposeSalesFlowToAi`: RLS + grant; `PAGE_TABLES` keys `customer-pos`, `work-orders`, `sales-invoices`). Screens in
+`ExposeSalesFlowToAi`: RLS + grant; `PAGE_TABLES` keys `customer-pos`, `work-orders`, `sales-invoices`); migration
+`ExposePurchaseEngineeringLabourToAi` adds vendors (column grant: never bank details or PAN), purchase orders, GRNs, materials,
+processes, BOMs and the labour tables, and `ExposePurchaseBillsAndDebitNotesToAi` purchase bills and debit notes, `ExposeCreditNotesAndStoreCreditNotesToAi` credit
+notes, store credit notes and stores, `ExposeDeliveryChallansAndProformasToAi` delivery challans and proforma invoices
+(not subcontract challans, quotations or CRM). Screens in
 `frontend/src/pages/sales/`, `pages/production/`, `pages/inventory/StockDetailsPages.tsx`. Customers and Items
 (`pages/DataPages.tsx`) are server-paged with search (`usePagedList`): never go back to a fixed "first 25" list, since a
 new record past the first page looks as if saving failed.
+
+**Procure-to-pay and approvals** (ROADMAP.md Phase 1). **Purchase Order** (`PurchaseOrderService`, `Domain/Purchase.cs`,
+page `purchase-orders`, screens `pages/purchase/`) is numbered per Indian financial year, `PO/001/2026-27`, via
+`IStockPosting.NextFyNumberAsync` (series key `PO2627` in `document_series`; use it for every new document type). Two
+states: `approval_status` Pending → Authorized | Rejected (saving a rejected order makes it Pending again) and `status`
+Pending → Completed | Short Closed | Cancelled. Editable/deletable only until Authorized; cancel only when authorized and
+nothing received. Freight, P&F and insurance are taxed at the highest line GST rate; other charges untaxed; grand total
+rounded to the rupee (`PurchaseOrderService.Totals` = `poTotals` in `PurchaseOrderPages.tsx`; change both). **Approving**
+is not a right on the document's page: it is Update on the rights-only page `authorisation` (Planning › Authorisation,
+`ApprovalService` + `ApprovalsController`, `/api/approvals/{type}/{id}/approve|reject`; Admin VRU, Manager VR, User none).
+A new approvable type adds a `Handler` in `ApprovalService.Handlers` and its table to `Tx.LockableTables`. Vendors with
+purchase orders can't be deleted. Approval and edits lock the PO row (`db.LockAsync`), like Customer P.O.
+**Goods Received Note** (`GoodsReceiptService`, page `goods-receipts`, `GRN/001/2026-27`): Draft → Submitted → Cancelled
+against an authorized, still Pending PO. Submit/cancel lock the GRN, then the PO (same order as work orders), and change
+`purchase_order_lines.received_qty`; the PO turns Completed when all is in and back to Pending on cancel (Short Closed
+stays). **No stock moves on a GRN**: stock goes in with the Store Credit Note after inspection (ROADMAP.md). PO
+**short close** = authorized + partly received; PO cancel and short close are refused while a draft GRN exists.
+**GRN Inspection** (page `incoming-inspection`, `/api/incoming-inspections`) is recorded on a submitted GRN's lines
+(`accepted_qty` + `rejected_qty` = quantity, reason for rejections; `goods_receipts.inspection_status`), under the GRN
+lock. **Store Credit Note** (`StoreCreditNoteService`, page `store-credit-notes`, `SCN/001/2026-27`) is where purchased
+stock goes in: accepted − `credited_qty` of an inspected GRN into a store at the PO line's amount / quantity,
+`VoucherType.StoreCreditNote`; cancel reverses its ledger rows. Lock order SCN, then GRN. A GRN with a live (draft or
+submitted) SCN can't be cancelled or re-inspected.
+**Purchase Bill** (`PurchaseBillService`, page `purchase-bills`, `PB/001/2026-27`): one vendor invoice against accepted
+quantities of that vendor's inspected GRNs (`goods_receipt_lines.billed_qty` ≤ `accepted_qty`, raised on submit under the
+bill lock, then each GRN's lock in id order); a vendor invoice number is booked once. Totals reuse
+`PurchaseOrderService.Totals` / `poTotals`. A live bill also blocks GRN cancel and re-inspection.
+**Debit Note** (`DebitNoteService`, page `debit-notes`, `DN/001/2026-27`), two kinds: *Rejection* returns rejected GRN
+quantity (`returned_qty` ≤ `rejected_qty`, PO rate, no stock moves) and *Rate Difference* debits part of a submitted bill
+(`purchase_bill_lines.debited_amount` ≤ `amount`). Lock order note, then GRNs / bills in id order. A live note blocks
+its GRN's cancel / re-inspection or its bill's cancel.
+**Subcontract** (`Services/SubcontractService.cs`): a **Subcontract Challan** (page `subcontract-challans`, `SC/001/2026-27`)
+sends material out of a store (`VoucherType.SubcontractChallan`, valuation rate) against an authorized, pending P.O. of type
+Subcontract, each line for one P.O. line; lock order challan, then P.O. Processed goods come back on the ordinary GRN →
+inspection → SCN, and the **SCN rate of a subcontract line = P.O. rate + material sent for that line / ordered qty**
+(`SubcontractMaterial.RatesAsync`, recomputed on SCN submit), so a challan can't be cancelled once its P.O. line has
+received goods. **Subcontract Orders** (page `subcontract-orders`) is a read-only view of Subcontract P.O.s. A live
+challan blocks P.O. cancel; a draft one blocks short close.
 
 **Print templates** (Settings › Print templates, **SuperAdmin only**: `[Authorize(Roles = SuperAdmin)]` on
 `PrintTemplatesController` and `canEditPrintTemplates` in `SettingsPage.tsx`; Admins keep Settings › Company). Formats
@@ -204,6 +293,19 @@ separate profiles. Don't relax the hardening in `security.ts`/`ipc.ts` or the El
   parent's collection; EF then treats them as existing rows and the UPDATE fails. Let the DB default generate it.
 - Invoice money maths lives in `Money.Line` / `Money.RoundToRupee` (API) and `lineMaths` (`InvoicePages.tsx`); change both
   together. Customer billing fields are snapshotted onto the invoice on save and on submit; never re-read them for print.
+- **Categories and HSN / SAC codes** (`ItemMasterService`, pages `categories` / `hsn-codes`, tables `item_categories` /
+  `hsn_codes`) are masters of the **text** items keep in `products.category` / `products.hsn_code` (the AI, Analytics and
+  `ml/erp_ml/gold.py` read those columns, so don't replace them with foreign keys). Item saves go through
+  `ItemMasters.CategoryAsync` / `HsnAsync` (adds unknown names / codes, refuses inactive ones); renames in the masters are
+  written through to the items and must call `ProductService.InvalidateCacheAsync` (item lists are cached in Redis).
+- **Engineering** (Master › Engineering): **Materials** (page `materials`, grades; `products.material_id` FK) and **Processes**
+  (page `processes`, In-house / Subcontract, hourly rate) in `EngineeringMasterService`; **BOM** (`BomService`, page
+  `bill-of-materials`, `/production/bom`, `Domain/Bom.cs`): revisions Draft → Active → Obsolete, at most one Active per item
+  (partial unique index `ux_boms_active_product`) and one draft (checked in code); activating locks the BOM row, obsoletes the
+  previous active one and re-checks for cycles through active BOMs. Quantities are decimals; `GET /api/boms/requirements`
+  rounds them up for work orders (integer quantities, "Fill from BOM"). Cost maths `BomService.LineAmount` /
+  `OperationCost` = `bomLineAmount` / `bomOperationCost` (`BomPages.tsx`); change both. An item with BOMs or on BOM lines
+  can't be deleted. The AI can query materials, processes and BOMs (`ExposePurchaseEngineeringLabourToAi`).
 - `products.is_active` has no EF default on purpose (EF skips an explicit `false` on insert when a bool has a default);
   inactive items are filtered out of `/api/stock/items`, not out of `/api/products`.
 - **Print templates are untrusted input.** Keep the whole pipeline in `PrintTemplateRenderer`: data model values are

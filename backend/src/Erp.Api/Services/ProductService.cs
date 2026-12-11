@@ -29,7 +29,12 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
     : IProductService
 {
     private static readonly DistributedCacheEntryOptions Ttl = new() { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5) };
-    private string VersionKey => $"products:v:{tenant.OrganizationId}";
+    private string VersionKey => CacheVersionKey(tenant.OrganizationId);
+    private static string CacheVersionKey(Guid organizationId) => $"products:v:{organizationId}";
+
+    /// <summary>Drops every cached item list page of the organization (after a write elsewhere, e.g. a category rename).</summary>
+    public static Task InvalidateCacheAsync(IDistributedCache cache, Guid organizationId, CancellationToken ct) =>
+        cache.SetStringAsync(CacheVersionKey(organizationId), Guid.NewGuid().ToString("N"), ct);
 
     public async Task<PagedResult<ProductDto>> ListAsync(int page, int pageSize, string? category, CancellationToken ct,
         string? search = null, string? itemType = null)
@@ -67,12 +72,14 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
             throw new ConflictException($"SKU {req.Sku} already exists.");
         CheckItemType(req.ItemType);
         await CheckUomAsync(req.UomId, ct);
+        await CheckMaterialAsync(req.MaterialId, null, ct);
         var store = await posting.EnsureDefaultStoreAsync(ct);
         var id = Guid.NewGuid();
         await InTransactionAsync(async () =>
         {
             var product = new Product { Id = id, StockQuantity = 0 };
-            Apply(product, req);
+            Apply(product, req, await ItemMasters.CategoryAsync(db, tenant.OrganizationId, req.Category, null, ct),
+                await ItemMasters.HsnAsync(db, tenant.OrganizationId, req.HsnCode, null, req.TaxRate, ct));
             db.Products.Add(product);
             await db.SaveChangesAsync(ct);
             if (req.StockQuantity > 0)
@@ -94,8 +101,10 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
             var p = await db.Products.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Product not found.");
             if (p.Sku != req.Sku && await db.Products.AnyAsync(x => x.Sku == req.Sku && x.Id != id, ct))
                 throw new ConflictException($"SKU {req.Sku} already exists.");
+            await CheckMaterialAsync(req.MaterialId, p.MaterialId, ct);
             var change = req.StockQuantity - p.StockQuantity;
-            Apply(p, req);
+            Apply(p, req, await ItemMasters.CategoryAsync(db, tenant.OrganizationId, req.Category, p.Category, ct),
+                await ItemMasters.HsnAsync(db, tenant.OrganizationId, req.HsnCode, p.HsnCode, req.TaxRate, ct));
             await db.SaveChangesAsync(ct);
             if (change != 0)
             {
@@ -116,18 +125,20 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    private static void Apply(Product p, UpsertProductRequest req)
+    /// <summary><paramref name="category"/> and <paramref name="hsnCode"/> come checked against the masters (<see cref="ItemMasters"/>).</summary>
+    private static void Apply(Product p, UpsertProductRequest req, string? category, string? hsnCode)
     {
-        (p.Sku, p.Name, p.Category, p.UnitPrice, p.UomId) = (req.Sku, req.Name, Clean(req.Category), req.UnitPrice, req.UomId);
+        (p.Sku, p.Name, p.Category, p.UnitPrice, p.UomId) = (req.Sku, req.Name, category, req.UnitPrice, req.UomId);
         p.ItemType = req.ItemType ?? ItemType.FinishedGood;
         p.Description = Clean(req.Description);
-        p.HsnCode = Clean(req.HsnCode);
+        p.HsnCode = hsnCode;
         p.TaxRate = req.TaxRate;
         p.StandardCost = req.StandardCost;
         p.ReorderLevel = req.ReorderLevel;
         p.LeadTimeDays = req.LeadTimeDays;
         p.DrawingNo = Clean(req.DrawingNo);
         p.IsActive = req.IsActive;
+        p.MaterialId = req.MaterialId;
     }
 
     private static void CheckItemType(string? itemType)
@@ -138,15 +149,26 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
 
     public static readonly Expression<Func<Product, ProductDto>> Projection = p => new ProductDto(
         p.Id, p.Sku, p.Name, p.Category, p.UnitPrice, p.StockQuantity, p.UomId, p.Uom!.Code,
-        p.ItemType, p.Description, p.HsnCode, p.TaxRate, p.StandardCost, p.ReorderLevel, p.LeadTimeDays, p.DrawingNo, p.IsActive);
+        p.ItemType, p.Description, p.HsnCode, p.TaxRate, p.StandardCost, p.ReorderLevel, p.LeadTimeDays, p.DrawingNo, p.IsActive,
+        p.MaterialId, p.Material!.Code);
 
-    /// <summary>Maps a loaded product (with its Uom included).</summary>
+    /// <summary>Maps a loaded product (with its Uom and Material included).</summary>
     public static ProductDto ToDto(Product p) => new(p.Id, p.Sku, p.Name, p.Category, p.UnitPrice, p.StockQuantity, p.UomId, p.Uom?.Code,
-        p.ItemType, p.Description, p.HsnCode, p.TaxRate, p.StandardCost, p.ReorderLevel, p.LeadTimeDays, p.DrawingNo, p.IsActive);
+        p.ItemType, p.Description, p.HsnCode, p.TaxRate, p.StandardCost, p.ReorderLevel, p.LeadTimeDays, p.DrawingNo, p.IsActive,
+        p.MaterialId, p.Material?.Code);
 
     public async Task<ProductDto> GetAsync(Guid id, CancellationToken ct) =>
         await db.Products.AsNoTracking().Where(p => p.Id == id).Select(Projection).FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException("Item not found.");
+
+    /// <summary>A material must exist; an inactive one may stay on an item that has it but can't be given to another.</summary>
+    private async Task CheckMaterialAsync(Guid? materialId, Guid? current, CancellationToken ct)
+    {
+        if (materialId is not { } m || m == current) return;
+        var active = await db.Materials.Where(x => x.Id == m).Select(x => (bool?)x.IsActive).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Material not found.");
+        if (!active) throw new DomainException("That material is inactive; choose another one or make it active in Master › Materials.");
+    }
 
     private async Task CheckUomAsync(Guid? uomId, CancellationToken ct)
     {
@@ -173,14 +195,19 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
     {
         if (await db.OrderItems.AnyAsync(i => i.ProductId == id, ct) || await db.StockEntryLines.AnyAsync(l => l.ProductId == id, ct)
             || await db.CustomerPoLines.AnyAsync(l => l.ProductId == id, ct) || await db.SalesInvoiceLines.AnyAsync(l => l.ProductId == id, ct)
-            || await db.WorkOrders.AnyAsync(w => w.ProductId == id, ct) || await db.WorkOrderMaterials.AnyAsync(m => m.ProductId == id, ct))
+            || await db.WorkOrders.AnyAsync(w => w.ProductId == id, ct) || await db.WorkOrderMaterials.AnyAsync(m => m.ProductId == id, ct)
+            || await db.PurchaseOrderLines.AnyAsync(l => l.ProductId == id, ct)
+            || await db.SubcontractChallanLines.AnyAsync(l => l.ProductId == id, ct)
+            || await db.SalesQuotationLines.AnyAsync(l => l.ProductId == id, ct)
+            || await db.CustomerEnquiryLines.AnyAsync(l => l.ProductId == id, ct)
+            || await db.DeliveryChallanLines.AnyAsync(l => l.ProductId == id, ct)
+            || await db.Boms.AnyAsync(b => b.ProductId == id, ct) || await db.BomLines.AnyAsync(l => l.ProductId == id, ct))
             throw new ConflictException("This product is used on orders or stock entries and can't be deleted. Deactivate it instead.");
         var n = await db.Products.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
         if (n == 0) throw new NotFoundException("Product not found.");
         await InvalidateAsync(ct);
     }
 
-    private Task InvalidateAsync(CancellationToken ct) =>
-        cache.SetStringAsync(VersionKey, Guid.NewGuid().ToString("N"), ct);
+    private Task InvalidateAsync(CancellationToken ct) => InvalidateCacheAsync(cache, tenant.OrganizationId, ct);
 
 }

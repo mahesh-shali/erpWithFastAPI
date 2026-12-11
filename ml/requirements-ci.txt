@@ -1,0 +1,15 @@
+# What ml/tests needs on a machine without an NVIDIA GPU (CI): CPU PyTorch instead of the CUDA build
+# (~200 MB instead of ~2.5 GB), and no bitsandbytes/sentencepiece (4-bit GPU training, GGUF export).
+# Same versions as requirements.txt, so CI tests what you train with.
+#
+#   pip install -r requirements-ci.txt && python -m pytest -q
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+
+transformers==4.51.3      # one test builds a tiny Qwen2 + LoRA (no download)
+peft==0.15.2
+accelerate==1.6.0
+
+-r ../ai-service/requirements.txt
+pytest==8.3.4
+pytest-asyncio==0.24.0

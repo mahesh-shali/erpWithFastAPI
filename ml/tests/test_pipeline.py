@@ -292,7 +292,7 @@ def test_every_template_has_gold_sql_that_passes_the_guard():
     ids = {tid for tid, _ in TEMPLATES}
     assert ids == set(GOLD) | set(NO_SQL), "add the missing template to gold.py (or remove the stale entry)"
     sample = {"city": "Pune", "category": "Apparel", "customer": "Customer 1", "product": "Product 2",
-              "status": "Paid", "year": 2026, "n": 5}
+              "status": "Paid", "year": 2026, "n": 5, "vendor": "Vendor 3"}
     for tid in GOLD:
         validate_sql(render_sql(tid, sample), 500, ALLOWED_TABLES)       # raises if the guard would reject it
 

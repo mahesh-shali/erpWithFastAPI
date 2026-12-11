@@ -13,7 +13,7 @@ public interface IStockDetailsService
 
 /// <summary>
 /// Inventory › Stock Position › Stock Details. Per item: on hand (all stores), committed (confirmed customer P.O.s not
-/// yet invoiced), in production (draft work orders), available = on hand − committed, against the reorder level.
+/// yet dispatched on a delivery challan or invoiced), in production (draft work orders), available = on hand − committed, against the reorder level.
 /// </summary>
 public sealed class StockDetailsService(ErpDbContext db, IStockPosting posting) : IStockDetailsService
 {
@@ -41,7 +41,7 @@ public sealed class StockDetailsService(ErpDbContext db, IStockPosting posting) 
         StockValue = db.StockBalances.Where(b => b.ProductId == p.Id).Sum(b => (decimal?)b.StockValue) ?? 0,
         Committed = db.CustomerPoLines.Where(l => l.ProductId == p.Id
                 && db.CustomerPos.Any(po => po.Id == l.CustomerPoId && po.Status == CustomerPoStatus.Confirmed))
-            .Sum(l => (int?)(l.Quantity - l.InvoicedQty)) ?? 0,
+            .Sum(l => (int?)(l.Quantity - l.DispatchedQty)) ?? 0,
         InProduction = db.WorkOrders.Where(w => w.ProductId == p.Id && w.Status == DocStatus.Draft).Sum(w => (int?)w.Quantity) ?? 0,
         ReorderLevel = p.ReorderLevel,
     });
@@ -76,7 +76,7 @@ public sealed class StockDetailsService(ErpDbContext db, IStockPosting posting) 
     public async Task<StockItemDetailsDto> ItemAsync(Guid productId, CancellationToken ct)
     {
         await posting.EnsureDefaultStoreAsync(ct);
-        var p = await db.Products.AsNoTracking().Include(x => x.Uom).FirstOrDefaultAsync(x => x.Id == productId, ct)
+        var p = await db.Products.AsNoTracking().Include(x => x.Uom).Include(x => x.Material).FirstOrDefaultAsync(x => x.Id == productId, ct)
                 ?? throw new NotFoundException("Item not found.");
         var raw = await Figures(db.Products.AsNoTracking().Where(x => x.Id == productId)).SingleAsync(ct);
 
@@ -87,10 +87,10 @@ public sealed class StockDetailsService(ErpDbContext db, IStockPosting posting) 
         var commitments = await db.CustomerPoLines.AsNoTracking()
             .Where(l => l.ProductId == productId)
             .Join(db.CustomerPos.Where(po => po.Status == CustomerPoStatus.Confirmed), l => l.CustomerPoId, po => po.Id, (l, po) => new { l, po })
-            .Where(x => x.l.Quantity > x.l.InvoicedQty)
+            .Where(x => x.l.Quantity > x.l.DispatchedQty)
             .OrderBy(x => x.po.DeliveryDate ?? x.po.PoDate).ThenBy(x => x.po.Number)
             .Select(x => new ItemCommitmentDto(x.po.Id, x.po.Number, x.po.Customer!.Name, x.po.DeliveryDate,
-                x.l.Quantity, x.l.ProducedQty, x.l.InvoicedQty, x.l.Quantity - x.l.InvoicedQty))
+                x.l.Quantity, x.l.ProducedQty, x.l.InvoicedQty, x.l.Quantity - x.l.DispatchedQty))
             .ToListAsync(ct);
 
         var openWorkOrders = await db.WorkOrders.AsNoTracking().Where(w => w.ProductId == productId && w.Status == DocStatus.Draft)

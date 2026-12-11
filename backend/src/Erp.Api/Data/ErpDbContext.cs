@@ -33,6 +33,7 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options, ITenantContext
         Set<EffectivePagePermission>().FromSqlInterpolated(
             $"SELECT page_id, page_key, is_visible, is_restricted, can_read, can_write, can_update, can_delete, source FROM effective_page_permissions({userId})");
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
@@ -47,6 +48,13 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options, ITenantContext
 
     // Inventory
     public DbSet<Uom> Uoms => Set<Uom>();
+    public DbSet<ItemCategory> ItemCategories => Set<ItemCategory>();
+    public DbSet<HsnCode> HsnCodes => Set<HsnCode>();
+    public DbSet<Material> Materials => Set<Material>();
+    public DbSet<ManufacturingProcess> Processes => Set<ManufacturingProcess>();
+    public DbSet<Bom> Boms => Set<Bom>();
+    public DbSet<BomLine> BomLines => Set<BomLine>();
+    public DbSet<BomOperation> BomOperations => Set<BomOperation>();
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<StockEntry> StockEntries => Set<StockEntry>();
     public DbSet<StockEntryLine> StockEntryLines => Set<StockEntryLine>();
@@ -57,6 +65,41 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options, ITenantContext
     // Sales flow: Customer P.O. -> Work Order (production) -> Sales Invoice
     public DbSet<CustomerPo> CustomerPos => Set<CustomerPo>();
     public DbSet<CustomerPoLine> CustomerPoLines => Set<CustomerPoLine>();
+    public DbSet<SalesQuotation> SalesQuotations => Set<SalesQuotation>();
+    public DbSet<DeliveryChallan> DeliveryChallans => Set<DeliveryChallan>();
+    public DbSet<DeliveryChallanLine> DeliveryChallanLines => Set<DeliveryChallanLine>();
+    public DbSet<ProformaInvoice> ProformaInvoices => Set<ProformaInvoice>();
+    public DbSet<Currency> Currencies => Set<Currency>();
+    public DbSet<CurrencyRate> CurrencyRates => Set<CurrencyRate>();
+    public DbSet<ProformaInvoiceLine> ProformaInvoiceLines => Set<ProformaInvoiceLine>();
+    public DbSet<CustomerPoAmendment> CustomerPoAmendments => Set<CustomerPoAmendment>();
+    public DbSet<SalesQuotationLine> SalesQuotationLines => Set<SalesQuotationLine>();
+    public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<CustomerEnquiry> CustomerEnquiries => Set<CustomerEnquiry>();
+    public DbSet<CustomerEnquiryLine> CustomerEnquiryLines => Set<CustomerEnquiryLine>();
+    public DbSet<ChecklistQuestion> ChecklistQuestions => Set<ChecklistQuestion>();
+    public DbSet<ChecklistAnswer> ChecklistAnswers => Set<ChecklistAnswer>();
+    // Procure-to-pay: Purchase Order -> GRN -> Store Credit Note -> Purchase Bill (ROADMAP.md)
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<GoodsReceipt> GoodsReceipts => Set<GoodsReceipt>();
+    public DbSet<GoodsReceiptLine> GoodsReceiptLines => Set<GoodsReceiptLine>();
+    public DbSet<StoreCreditNote> StoreCreditNotes => Set<StoreCreditNote>();
+    public DbSet<StoreCreditNoteLine> StoreCreditNoteLines => Set<StoreCreditNoteLine>();
+    public DbSet<PurchaseBill> PurchaseBills => Set<PurchaseBill>();
+    public DbSet<PurchaseBillLine> PurchaseBillLines => Set<PurchaseBillLine>();
+    public DbSet<DebitNote> DebitNotes => Set<DebitNote>();
+    public DbSet<DebitNoteLine> DebitNoteLines => Set<DebitNoteLine>();
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+    public DbSet<CreditNoteLine> CreditNoteLines => Set<CreditNoteLine>();
+    public DbSet<LabourWorkOrder> LabourWorkOrders => Set<LabourWorkOrder>();
+    public DbSet<LabourWorkOrderLine> LabourWorkOrderLines => Set<LabourWorkOrderLine>();
+    public DbSet<LabourChallan> LabourChallans => Set<LabourChallan>();
+    public DbSet<LabourChallanLine> LabourChallanLines => Set<LabourChallanLine>();
+    public DbSet<LabourInvoice> LabourInvoices => Set<LabourInvoice>();
+    public DbSet<LabourInvoiceLine> LabourInvoiceLines => Set<LabourInvoiceLine>();
+    public DbSet<SubcontractChallan> SubcontractChallans => Set<SubcontractChallan>();
+    public DbSet<SubcontractChallanLine> SubcontractChallanLines => Set<SubcontractChallanLine>();
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<WorkOrderMaterial> WorkOrderMaterials => Set<WorkOrderMaterial>();
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();

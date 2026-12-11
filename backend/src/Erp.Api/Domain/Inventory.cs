@@ -61,6 +61,11 @@ public static class VoucherType
     public const string ProductAdjustment = "Product Adjustment";
     public const string WorkOrder = "Work Order";
     public const string SalesInvoice = "Sales Invoice";
+    public const string StoreCreditNote = "Store Credit Note";
+    public const string SubcontractChallan = "Subcontract Challan";
+    public const string DeliveryChallan = "Delivery Challan";
+    /// <summary>Sales Return credit note: goods back from the customer.</summary>
+    public const string CreditNote = "Credit Note";
 }
 
 public class StockEntry : ITenantOwned

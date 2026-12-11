@@ -237,6 +237,7 @@ public static class DatabaseInitializer
 
         demo.Customers.AddRange(customers);
         demo.Products.AddRange(products);
+        demo.ItemCategories.AddRange(categories.Select(n => new ItemCategory { Id = Guid.NewGuid(), Name = n, IsActive = true }));
         demo.Orders.AddRange(orders);
         await demo.SaveChangesAsync(ct);
 

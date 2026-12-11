@@ -17,7 +17,9 @@ function StockBadge({ status }: { status: StockStatus }) {
 function VoucherLink({ type, id, no }: { type: string; id: string | null; no: string }) {
   if (!id) return <>{no}</>;
   const to = type === 'Stock Entry' ? `${ENTRY_ROUTE}/${id}` : type === 'Work Order' ? `${WO_ROUTE}/${id}`
-    : type === 'Sales Invoice' ? `/sales/invoices/${id}` : null;
+    : type === 'Sales Invoice' ? `/sales/invoices/${id}` : type === 'Store Credit Note' ? `/purchase/store-credit-notes/${id}`
+    : type === 'Subcontract Challan' ? `/purchase/subcontract-challans/${id}`
+    : type === 'Delivery Challan' ? `/sales/delivery-challans/${id}` : null;
   return to ? <Link to={to}>{no}</Link> : <>{no}</>;
 }
 
@@ -70,7 +72,7 @@ export function StockDetailsPage() {
           </tbody>
         </table>
         {data && data.items.length === 0 && <p className="hint">No items for these filters.</p>}
-        <p className="hint">Committed = still to be invoiced on confirmed customer P.O.s. Available = on hand − committed.</p>
+        <p className="hint">Committed = still to be dispatched (delivery challan or invoice) on confirmed customer P.O.s. Available = on hand − committed.</p>
         {data && <Pager page={f.page} total={data.total} pageSize={data.pageSize} onPage={(page) => setF({ ...f, page })} />}
       </div>
     </>

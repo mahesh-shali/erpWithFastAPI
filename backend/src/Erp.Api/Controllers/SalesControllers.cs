@@ -12,17 +12,50 @@ namespace Erp.Api.Controllers;
 // Sales flow: Customer P.O. -> Work Order (production) -> Sales Invoice (+ print).
 // Rights (like Stock Entries): Read = list/view · Write = create · Update = edit, confirm/submit · Delete = delete draft, cancel.
 
+/// <summary>Sales › Orders › Quotations. Approving is on Planning › Authorisation (type "quotation").</summary>
+[ApiController]
+[Route("api/quotations")]
+public class QuotationsController(IQuotationService quotations) : ControllerBase
+{
+    [HttpGet, RequirePage(PageKeys.Quotations)]
+    public Task<PagedResult<QuotationSummaryDto>> List([FromQuery] string? status, [FromQuery] string? approval, [FromQuery] Guid? customerId,
+        [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
+        quotations.ListAsync(status, approval, customerId, search, page, pageSize, ct);
+
+    /// <summary>Also readable by approvers and from the Customer P.O. screen (a P.O. is made from a quotation).</summary>
+    [HttpGet("{id:guid}"), RequireAnyPage(PageKeys.Quotations, PageKeys.CustomerPos, PageKeys.Authorisation)]
+    public Task<QuotationDto> Get(Guid id, CancellationToken ct) => quotations.GetAsync(id, ct);
+
+    [HttpPost, RequirePage(PageKeys.Quotations, PageAction.Write)]
+    public async Task<ActionResult<QuotationDto>> Create(UpsertQuotationRequest req, CancellationToken ct)
+    {
+        var q = await quotations.CreateAsync(req, ct);
+        return CreatedAtAction(nameof(Get), new { id = q.Id }, q);
+    }
+
+    [HttpPut("{id:guid}"), RequirePage(PageKeys.Quotations, PageAction.Update)]
+    public Task<QuotationDto> Update(Guid id, UpsertQuotationRequest req, CancellationToken ct) => quotations.UpdateAsync(id, req, ct);
+
+    [HttpDelete("{id:guid}"), RequirePage(PageKeys.Quotations, PageAction.Delete)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct) { await quotations.DeleteAsync(id, ct); return NoContent(); }
+
+    [HttpPost("{id:guid}/lost"), RequirePage(PageKeys.Quotations, PageAction.Update)]
+    public Task<QuotationDto> MarkLost(Guid id, MarkQuotationLostRequest req, CancellationToken ct) =>
+        quotations.MarkLostAsync(id, req.Reason, ct);
+}
+
 [ApiController]
 [Route("api/customer-pos")]
 public class CustomerPosController(ICustomerPoService pos) : ControllerBase
 {
     [HttpGet, RequirePage(PageKeys.CustomerPos)]
-    public Task<PagedResult<CustomerPoSummaryDto>> List([FromQuery] string? status, [FromQuery] Guid? customerId, [FromQuery] string? search,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
-        pos.ListAsync(status, customerId, search, page, pageSize, ct);
+    public Task<PagedResult<CustomerPoSummaryDto>> List([FromQuery] string? status, [FromQuery] string? approval, [FromQuery] Guid? customerId,
+        [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
+        pos.ListAsync(status, approval, customerId, search, page, pageSize, ct);
 
-    /// <summary>Also readable from the Work Orders and Sales Invoices screens, which are raised against a P.O.</summary>
-    [HttpGet("{id:guid}"), RequireAnyPage(PageKeys.CustomerPos, PageKeys.WorkOrders, PageKeys.SalesInvoices)]
+    /// <summary>Also readable from the Work Orders, Delivery Challans, Proforma and Sales Invoices screens, which are raised against a P.O., and by approvers.</summary>
+    [HttpGet("{id:guid}"), RequireAnyPage(PageKeys.CustomerPos, PageKeys.WorkOrders, PageKeys.DeliveryChallans, PageKeys.SalesInvoices,
+        PageKeys.ProformaInvoices, PageKeys.Authorisation)]
     public Task<CustomerPoDto> Get(Guid id, CancellationToken ct) => pos.GetAsync(id, ct);
 
     [HttpPost, RequirePage(PageKeys.CustomerPos, PageAction.Write)]
@@ -43,11 +76,18 @@ public class CustomerPosController(ICustomerPoService pos) : ControllerBase
     public Task<DocumentPrintDto> Print(Guid id, [FromQuery] string? format, [FromServices] IDocumentPrintService printing,
         CancellationToken ct) => printing.CustomerPoAsync(id, format, ct);
 
-    [HttpPost("{id:guid}/confirm"), RequirePage(PageKeys.CustomerPos, PageAction.Update)]
-    public Task<CustomerPoDto> Confirm(Guid id, CancellationToken ct) => pos.ConfirmAsync(id, ct);
-
     [HttpPost("{id:guid}/cancel"), RequirePage(PageKeys.CustomerPos, PageAction.Delete)]
     public Task<CustomerPoDto> Cancel(Guid id, CancellationToken ct) => pos.CancelAsync(id, ct);
+
+    /// <summary>Contract review (checklist + Accepted / Accepted with Deviations / Not Accepted) of a confirmed P.O.</summary>
+    [HttpPut("{id:guid}/contract-review"), RequirePage(PageKeys.CustomerPos, PageAction.Update)]
+    public Task<CustomerPoDto> ContractReview(Guid id, ChecklistResultRequest req, CancellationToken ct) =>
+        pos.RecordContractReviewAsync(id, req, ct);
+
+    /// <summary>Risk analysis (checklist + Low / Medium / High) after an accepting contract review.</summary>
+    [HttpPut("{id:guid}/risk-analysis"), RequirePage(PageKeys.CustomerPos, PageAction.Update)]
+    public Task<CustomerPoDto> RiskAnalysis(Guid id, ChecklistResultRequest req, CancellationToken ct) =>
+        pos.RecordRiskAnalysisAsync(id, req, ct);
 }
 
 [ApiController]
@@ -95,8 +135,8 @@ public class SalesInvoicesController(ISalesInvoiceService invoices) : Controller
     [HttpGet, RequirePage(PageKeys.SalesInvoices)]
     public Task<PagedResult<SalesInvoiceSummaryDto>> List([FromQuery] string? status, [FromQuery] Guid? customerId,
         [FromQuery] Guid? customerPoId, [FromQuery] string? search,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default) =>
-        invoices.ListAsync(status, customerId, customerPoId, search, page, pageSize, ct);
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 25, [FromQuery] string? type = null, CancellationToken ct = default) =>
+        invoices.ListAsync(status, customerId, customerPoId, search, page, pageSize, ct, type);
 
     [HttpGet("{id:guid}"), RequirePage(PageKeys.SalesInvoices)]
     public Task<SalesInvoiceDto> Get(Guid id, CancellationToken ct) => invoices.GetAsync(id, ct);
@@ -145,17 +185,23 @@ public class StockDetailsController(IStockDetailsService details) : ControllerBa
 [Route("api/sales/lookups")]
 public class SalesLookupsController(ErpDbContext db) : ControllerBase
 {
-    [HttpGet("customers"), RequireAnyPage(PageKeys.CustomerPos, PageKeys.SalesInvoices, PageKeys.Customers)]
+    [HttpGet("customers"), RequireAnyPage(PageKeys.CustomerPos, PageKeys.SalesInvoices, PageKeys.Customers, PageKeys.Quotations,
+        PageKeys.Enquiries, PageKeys.Leads, PageKeys.CreditNotes, PageKeys.LabourWorkOrders)]
     public async Task<IReadOnlyList<CustomerDto>> Customers(CancellationToken ct) =>
         await db.Customers.AsNoTracking().OrderBy(c => c.Name).Take(1000)
             .Select(c => new CustomerDto(c.Id, c.Name, c.Email, c.City, c.Country, c.Phone, c.ContactPerson, c.TaxId, c.Address,
                 c.State, c.PostalCode, c.PaymentTermsDays))
             .ToListAsync(ct);
 
-    /// <summary>Confirmed P.O.s (the ones work orders and invoices can be raised against).</summary>
-    [HttpGet("open-pos"), RequireAnyPage(PageKeys.CustomerPos, PageKeys.WorkOrders, PageKeys.SalesInvoices)]
+    /// <summary>
+    /// Confirmed P.O.s that work orders, delivery challans and invoices can be raised against: not those on hold with an
+    /// amendment waiting for authorisation.
+    /// </summary>
+    [HttpGet("open-pos"), RequireAnyPage(PageKeys.CustomerPos, PageKeys.WorkOrders, PageKeys.DeliveryChallans, PageKeys.SalesInvoices,
+        PageKeys.ProformaInvoices)]
     public async Task<IReadOnlyList<DocumentLinkDto>> OpenPos([FromQuery] Guid? customerId, CancellationToken ct) =>
-        await db.CustomerPos.AsNoTracking().Where(p => p.Status == CustomerPoStatus.Confirmed && (customerId == null || p.CustomerId == customerId))
+        await db.CustomerPos.AsNoTracking().Where(p => p.Status == CustomerPoStatus.Confirmed && p.ApprovalStatus == ApprovalStatus.Authorized
+                && (customerId == null || p.CustomerId == customerId))
             .OrderByDescending(p => p.PoDate).ThenByDescending(p => p.Number).Take(500)
             .Select(p => new DocumentLinkDto(p.Id, p.Number, p.Status, p.PoDate, p.GrandTotal, p.Customer!.Name + " · " + p.CustomerPoNo))
             .ToListAsync(ct);
@@ -186,4 +232,39 @@ public class CompanyController(ErpDbContext db, ITenantContext tenant) : Control
         await db.SaveChangesAsync(ct);
         return new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId);
     }
+}
+
+[ApiController]
+[Route("api/delivery-challans")]
+public class DeliveryChallansController(IDeliveryChallanService challans) : ControllerBase
+{
+    /// <summary>toInvoice=true: submitted challans with goods not yet invoiced (also readable from Sales Invoices).</summary>
+    [HttpGet, RequireAnyPage(PageKeys.DeliveryChallans, PageKeys.SalesInvoices)]
+    public Task<PagedResult<DeliveryChallanSummaryDto>> List([FromQuery] string? status, [FromQuery] Guid? customerPoId,
+        [FromQuery] bool toInvoice = false, [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 25,
+        CancellationToken ct = default) => challans.ListAsync(status, customerPoId, toInvoice, search, page, pageSize, ct);
+
+    /// <summary>Also readable from Sales Invoices, which bill a challan.</summary>
+    [HttpGet("{id:guid}"), RequireAnyPage(PageKeys.DeliveryChallans, PageKeys.SalesInvoices)]
+    public Task<DeliveryChallanDto> Get(Guid id, CancellationToken ct) => challans.GetAsync(id, ct);
+
+    [HttpPost, RequirePage(PageKeys.DeliveryChallans, PageAction.Write)]
+    public async Task<ActionResult<DeliveryChallanDto>> Create(UpsertDeliveryChallanRequest req, CancellationToken ct)
+    {
+        var dc = await challans.CreateAsync(req, ct);
+        return CreatedAtAction(nameof(Get), new { id = dc.Id }, dc);
+    }
+
+    [HttpPut("{id:guid}"), RequirePage(PageKeys.DeliveryChallans, PageAction.Update)]
+    public Task<DeliveryChallanDto> Update(Guid id, UpsertDeliveryChallanRequest req, CancellationToken ct) => challans.UpdateAsync(id, req, ct);
+
+    [HttpDelete("{id:guid}"), RequirePage(PageKeys.DeliveryChallans, PageAction.Delete)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct) { await challans.DeleteAsync(id, ct); return NoContent(); }
+
+    /// <summary>The goods leave the store and the P.O.'s dispatched quantity goes up (needs Update).</summary>
+    [HttpPost("{id:guid}/submit"), RequirePage(PageKeys.DeliveryChallans, PageAction.Update)]
+    public Task<DeliveryChallanDto> Submit(Guid id, CancellationToken ct) => challans.SubmitAsync(id, ct);
+
+    [HttpPost("{id:guid}/cancel"), RequirePage(PageKeys.DeliveryChallans, PageAction.Delete)]
+    public Task<DeliveryChallanDto> Cancel(Guid id, CancellationToken ct) => challans.CancelAsync(id, ct);
 }

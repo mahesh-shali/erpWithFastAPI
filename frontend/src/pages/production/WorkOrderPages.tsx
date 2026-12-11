@@ -137,6 +137,12 @@ export function WorkOrderPage() {
   }
 
   const setMat = (i: number, patch: Partial<MaterialForm>) => setMaterials(materials.map((m, j) => (j === i ? { ...m, ...patch } : m)));
+  /** Materials from the item's active BOM for this quantity (rounded up to whole units); replaces the list. */
+  async function fillFromBom() {
+    if (materials.some((m) => m.productId) && !confirm('Replace the materials with those of the bill of materials?')) return;
+    await act('Materials filled from the active bill of materials.', () => api.bomRequirements(form.productId, Number(form.quantity) || 1), (need) =>
+      setMaterials(need.lines.map((l) => ({ productId: l.productId, quantity: String(Math.max(1, l.quantity)) }))));
+  }
   const done = wo && wo.status !== 'Draft';
 
   return (
@@ -253,6 +259,9 @@ export function WorkOrderPage() {
           </table>
         </div>
         {editable && <button type="button" className="link" onClick={() => setMaterials([...materials, { productId: '', quantity: '1' }])}>+ Add material</button>}
+        {editable && form.productId && (
+          <button type="button" className="link" disabled={busy} onClick={fillFromBom}>Fill from BOM</button>
+        )}
 
         {done && (
           <section className="stats" aria-label="Production cost">

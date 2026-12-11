@@ -1,5 +1,6 @@
 using System.Text;
 using Erp.Api.Data;
+using Erp.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp.Api.Services;
@@ -20,7 +21,10 @@ internal static class Tx
             return result;
         });
 
-    private static readonly HashSet<string> LockableTables = ["customer_pos", "work_orders", "sales_invoices"];
+    private static readonly HashSet<string> LockableTables = ["customer_pos", "work_orders", "sales_invoices", "purchase_orders", "goods_receipts",
+        "store_credit_notes", "purchase_bills", "debit_notes", "subcontract_challans", "sales_quotations", "delivery_challans",
+        "leads", "customer_enquiries", "proforma_invoices", "credit_notes",
+        "labour_work_orders", "labour_challans", "labour_invoices", "item_categories", "hsn_codes", "boms"];
 
     /// <summary>Row-locks one document of <typeparamref name="T"/> (FOR UPDATE) in the current organization.</summary>
     public static async Task<T> LockAsync<T>(this ErpDbContext db, string table, Guid id, string notFound, CancellationToken ct)
@@ -32,6 +36,22 @@ internal static class Tx
         var rows = await db.Set<T>().FromSqlRaw(sql, id, db.CurrentOrgId)
             .IgnoreQueryFilters().AsTracking().ToListAsync(ct);
         return rows.SingleOrDefault() ?? throw new NotFoundException(notFound);
+    }
+}
+
+/// <summary>Rules every document raised from a Customer P.O. shares.</summary>
+public static class CustomerPoRules
+{
+    /// <summary>
+    /// A confirmed P.O. with an amendment not yet authorized (Pending, or Rejected and waiting to be changed) is on hold: no work
+    /// order, delivery challan, invoice or proforma is raised or submitted from it until the amendment is authorized.
+    /// </summary>
+    public static void EnsureReleased(CustomerPo po)
+    {
+        if (po.Status == CustomerPoStatus.Confirmed && po.ApprovalStatus != ApprovalStatus.Authorized)
+            throw new DomainException(po.ApprovalStatus == ApprovalStatus.Rejected
+                ? $"Amendment {po.AmendmentNo} of P.O. {po.Number} was rejected; change it and get it authorized first."
+                : $"Amendment {po.AmendmentNo} of P.O. {po.Number} is waiting for authorisation.");
     }
 }
 

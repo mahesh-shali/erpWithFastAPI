@@ -12,33 +12,79 @@ public record UpdateCompanyRequest(
     [EmailAddress, MaxLength(320)] string? Email,
     [MaxLength(20)] string? TaxId);
 
+// ---------- Sales quotations ----------
+/// <param name="TaxRate">Null = the item's GST rate.</param>
+public record QuotationLineRequest([Required] Guid ProductId, [Range(1, 1_000_000)] int Quantity,
+    [Range(0, 10_000_000)] decimal Rate, [Range(0, 100)] decimal? TaxRate = null);
+public record UpsertQuotationRequest(
+    [Required] Guid CustomerId,
+    DateOnly? QuoteDate,
+    DateOnly? ValidUntil,
+    [MaxLength(50)] string? EnquiryRef,
+    [MaxLength(200)] string? PaymentTerms,
+    [MaxLength(200)] string? DeliveryTerms,
+    [MaxLength(500)] string? Remarks,
+    [Required, MinLength(1)] List<QuotationLineRequest> Lines,
+    Guid? EnquiryId = null);
+public record MarkQuotationLostRequest([Required, MinLength(3), MaxLength(500)] string Reason);
+public record QuotationLineDto(Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, string? Uom, string? HsnCode,
+    int Quantity, decimal Rate, decimal TaxRate, decimal Amount, decimal TaxAmount);
+/// <param name="IsExpired">Still open and past ValidUntil.</param>
+/// <param name="CustomerPos">Customer P.O.s made from it (live and cancelled).</param>
+public record QuotationDto(Guid Id, string Number, Guid CustomerId, string CustomerName, DateOnly QuoteDate, DateOnly? ValidUntil,
+    string? EnquiryRef, string? PaymentTerms, string? DeliveryTerms, string? Remarks, string Status, string? LostReason,
+    string ApprovalStatus, string? ApprovedBy, DateTime? ApprovedAt, string? ApprovalRemarks, decimal SubTotal, decimal TaxTotal,
+    decimal GrandTotal, bool IsExpired, string? CreatedBy, DateTime CreatedAt, DateTime? ClosedAt, IReadOnlyList<QuotationLineDto> Lines,
+    IReadOnlyList<DocumentLinkDto> CustomerPos, Guid? EnquiryId = null, string? EnquiryNumber = null);
+public record QuotationSummaryDto(Guid Id, string Number, string CustomerName, DateOnly QuoteDate, DateOnly? ValidUntil, string? EnquiryRef,
+    string Status, string ApprovalStatus, bool IsExpired, int LineCount, decimal GrandTotal, DateTime CreatedAt);
+
 // ---------- Customer P.O. ----------
 /// <param name="TaxRate">Null = the item's GST rate.</param>
+/// <param name="LineId">On an amendment of a confirmed P.O.: the existing line this is (null = a new line). Ignored on drafts.</param>
 public record CustomerPoLineRequest([Required] Guid ProductId, [Range(1, 1_000_000)] int Quantity,
-    [Range(0, 10_000_000)] decimal Rate, [Range(0, 100)] decimal? TaxRate = null);
+    [Range(0, 10_000_000)] decimal Rate, [Range(0, 100)] decimal? TaxRate = null, Guid? LineId = null);
 public record UpsertCustomerPoRequest(
     [Required] Guid CustomerId,
     [Required, MaxLength(50)] string CustomerPoNo,
     DateOnly? PoDate,
     DateOnly? DeliveryDate,
     [MaxLength(500)] string? Remarks,
-    [Required, MinLength(1)] List<CustomerPoLineRequest> Lines);
+    [Required, MinLength(1)] List<CustomerPoLineRequest> Lines,
+    Guid? QuotationId = null,
+    [MaxLength(500)] string? AmendmentReason = null);
 
 /// <param name="ToProduce">Ordered − produced (never below 0).</param>
 /// <param name="ToInvoice">Ordered − invoiced.</param>
 public record CustomerPoLineDto(Guid Id, int LineNo, Guid ProductId, string Sku, string ProductName, string? Uom, string? HsnCode,
     int Quantity, decimal Rate, decimal TaxRate, decimal Amount, decimal TaxAmount,
-    int ProducedQty, int InvoicedQty, int ToProduce, int ToInvoice, int InStock);
+    int ProducedQty, int InvoicedQty, int ToProduce, int ToInvoice, int InStock, int DispatchedQty = 0, int ToDispatch = 0,
+    bool HasDocuments = false);
+/// <param name="ApprovalStatus">Pending / Authorized / Rejected (Planning › Authorisation); authorizing confirms the P.O.</param>
 public record CustomerPoDto(Guid Id, string Number, Guid CustomerId, string CustomerName, string CustomerPoNo,
-    DateOnly PoDate, DateOnly? DeliveryDate, string Status, string? Remarks,
+    DateOnly PoDate, DateOnly? DeliveryDate, string Status, string ApprovalStatus, string? ApprovedBy, DateTime? ApprovedAt,
+    string? ApprovalRemarks, string? Remarks,
     decimal SubTotal, decimal TaxTotal, decimal GrandTotal,
     DateTime CreatedAt, DateTime? ConfirmedAt, DateTime? CompletedAt, DateTime? CancelledAt,
     IReadOnlyList<CustomerPoLineDto> Lines,
-    IReadOnlyList<DocumentLinkDto> WorkOrders, IReadOnlyList<DocumentLinkDto> Invoices);
+    IReadOnlyList<DocumentLinkDto> WorkOrders, IReadOnlyList<DocumentLinkDto> Invoices,
+    Guid? QuotationId = null, string? QuotationNumber = null, IReadOnlyList<DocumentLinkDto>? DeliveryChallans = null,
+    ChecklistResultDto? ContractReview = null, ChecklistResultDto? RiskAnalysis = null, IReadOnlyList<DocumentLinkDto>? ProformaInvoices = null,
+    int AmendmentNo = 0, IReadOnlyList<CustomerPoAmendmentDto>? Amendments = null);
+
+/// <summary>A version of a Customer P.O. as it stood (kept on each amendment for the version it replaced).</summary>
+public record CustomerPoVersionDto(string CustomerPoNo, DateOnly PoDate, DateOnly? DeliveryDate, string? Remarks,
+    decimal SubTotal, decimal TaxTotal, decimal GrandTotal, IReadOnlyList<CustomerPoVersionLineDto> Lines);
+public record CustomerPoVersionLineDto(int LineNo, Guid ProductId, string Sku, string ProductName, int Quantity, decimal Rate,
+    decimal TaxRate, decimal Amount, decimal TaxAmount);
+/// <param name="Before">The version this amendment replaced.</param>
+/// <param name="After">The version it made: the next amendment's Before, or the P.O. as it is now for the latest one.</param>
+public record CustomerPoAmendmentDto(Guid Id, int AmendmentNo, string Reason, string Status, string? CreatedBy, DateTime CreatedAt,
+    string? DecidedBy, DateTime? DecidedAt, string? DecisionRemarks, CustomerPoVersionDto Before, CustomerPoVersionDto After);
 /// <param name="Progress">Invoiced quantity / ordered quantity, 0..1.</param>
 public record CustomerPoSummaryDto(Guid Id, string Number, string CustomerName, string CustomerPoNo, DateOnly PoDate,
-    DateOnly? DeliveryDate, string Status, int LineCount, decimal GrandTotal, int OrderedQty, int ProducedQty, int InvoicedQty,
-    DateTime CreatedAt);
+    DateOnly? DeliveryDate, string Status, string ApprovalStatus, int LineCount, decimal GrandTotal, int OrderedQty, int ProducedQty,
+    int InvoicedQty, DateTime CreatedAt, string? ContractReview = null, string? RiskLevel = null, int AmendmentNo = 0);
 /// <summary>A related document shown on another (e.g. a P.O.'s work orders and invoices).</summary>
 public record DocumentLinkDto(Guid Id, string Number, string Status, DateOnly Date, decimal Amount, string? Detail = null);
 
@@ -70,10 +116,25 @@ public record WorkOrderSummaryDto(Guid Id, string Number, string Status, DateOnl
 // ---------- Sales invoices ----------
 /// <param name="CustomerPoLineId">The P.O. line being invoiced (its item is used), or null for an item not on a P.O.</param>
 /// <param name="TaxRate">Null = the P.O. line's rate, else the item's GST rate.</param>
+/// <param name="DeliveryChallanLineId">On an invoice made from a delivery challan: the challan line billed (its P.O. line is used).</param>
 public record SalesInvoiceLineRequest(Guid? CustomerPoLineId, Guid? ProductId, [Range(1, 1_000_000)] int Quantity,
-    [Range(0, 10_000_000)] decimal Rate, [Range(0, 100)] decimal DiscountPercent = 0, [Range(0, 100)] decimal? TaxRate = null);
+    [Range(0, 10_000_000)] decimal Rate, [Range(0, 100)] decimal DiscountPercent = 0, [Range(0, 100)] decimal? TaxRate = null,
+    Guid? DeliveryChallanLineId = null, [Range(0, 10_000_000)] decimal? ForeignRate = null);
+/// <summary>Makes the invoice an export invoice (null = domestic).</summary>
+/// <param name="ExchangeRate">Rupees per unit; null = the currency's rate on the invoice date (Master › General › Currencies).</param>
+/// <param name="TaxMode">LUT (zero-rated, no IGST) or IGST (paid at the line rates).</param>
+public record ExportDetailsRequest([Required, StringLength(3, MinimumLength = 3)] string CurrencyCode,
+    [Range(0.0001, 1_000_000)] decimal? ExchangeRate, [Required, MaxLength(10)] string TaxMode,
+    [MaxLength(100)] string? PortOfLoading = null, [MaxLength(100)] string? PortOfDischarge = null,
+    [MaxLength(100)] string? DestinationCountry = null, [MaxLength(30)] string? ShippingBillNo = null, DateOnly? ShippingBillDate = null);
+/// <param name="ForeignTaxable">Taxable value in the invoice's currency (quantity × foreign rate less discounts).</param>
+/// <param name="ForeignTotal">The rupee grand total in the invoice's currency.</param>
+public record ExportDetailsDto(string CurrencyCode, decimal ExchangeRate, string TaxMode, string? PortOfLoading, string? PortOfDischarge,
+    string? DestinationCountry, string? ShippingBillNo, DateOnly? ShippingBillDate, decimal ForeignTaxable, decimal ForeignTotal);
 /// <param name="CustomerPoId">Invoice against this P.O. (its customer is used); lines must then be its lines.</param>
 /// <param name="DueDate">Null = invoice date + the customer's payment terms.</param>
+/// <param name="DeliveryChallanId">Invoice goods already dispatched on this submitted challan: no stock moves (the challan moved
+/// it), its P.O. and store are used, and every line must be one of its lines.</param>
 public record UpsertSalesInvoiceRequest(
     Guid? CustomerId,
     Guid? CustomerPoId,
@@ -82,10 +143,12 @@ public record UpsertSalesInvoiceRequest(
     [Required] Guid StoreId,
     [MaxLength(800)] string? ShippingAddress,
     [MaxLength(500)] string? Remarks,
-    [Required, MinLength(1)] List<SalesInvoiceLineRequest> Lines);
+    [Required, MinLength(1)] List<SalesInvoiceLineRequest> Lines,
+    Guid? DeliveryChallanId = null, ExportDetailsRequest? Export = null);
 public record SalesInvoiceLineDto(int LineNo, Guid ProductId, string Sku, string ProductName, string? Uom, string? HsnCode,
     Guid? CustomerPoLineId, int Quantity, decimal Rate, decimal DiscountPercent, decimal Amount, decimal TaxRate,
-    decimal TaxAmount, decimal Total, decimal CostRate, int InStock);
+    decimal TaxAmount, decimal Total, decimal CostRate, int InStock, Guid? DeliveryChallanLineId = null, decimal? ForeignRate = null,
+    Guid? Id = null, int ReturnedQty = 0, decimal CreditedAmount = 0);
 /// <summary>A tax-rate row of the invoice's tax summary (CGST + SGST = half each within the state, IGST otherwise).</summary>
 public record TaxSummaryRow(decimal TaxRate, decimal Taxable, decimal Tax);
 public record SalesInvoiceDto(Guid Id, string Number, string Status, DateOnly InvoiceDate, DateOnly DueDate,
@@ -94,9 +157,12 @@ public record SalesInvoiceDto(Guid Id, string Number, string Status, DateOnly In
     string? ShippingAddress, string? Remarks,
     decimal SubTotal, decimal DiscountTotal, decimal TaxTotal, decimal RoundOff, decimal GrandTotal, decimal CostOfGoods,
     bool InterState, string AmountInWords, IReadOnlyList<TaxSummaryRow> TaxSummary,
-    DateTime CreatedAt, DateTime? SubmittedAt, DateTime? CancelledAt, IReadOnlyList<SalesInvoiceLineDto> Lines);
+    DateTime CreatedAt, DateTime? SubmittedAt, DateTime? CancelledAt, IReadOnlyList<SalesInvoiceLineDto> Lines,
+    Guid? DeliveryChallanId = null, string? DeliveryChallanNumber = null, string InvoiceType = "Domestic", ExportDetailsDto? Export = null,
+    IReadOnlyList<DocumentLinkDto>? CreditNotes = null);
 public record SalesInvoiceSummaryDto(Guid Id, string Number, string Status, DateOnly InvoiceDate, DateOnly DueDate,
-    string CustomerName, string? CustomerPoNumber, int LineCount, decimal GrandTotal, DateTime CreatedAt);
+    string CustomerName, string? CustomerPoNumber, int LineCount, decimal GrandTotal, DateTime CreatedAt,
+    string InvoiceType = "Domestic", string? CurrencyCode = null);
 /// <summary>
 /// Everything the invoice print screen needs in one call. Template = the chosen print format, already rendered and
 /// sanitized (null = the built-in layout). TemplateWarning explains a fall-back to the built-in layout.
@@ -151,7 +217,7 @@ public record PrintGroupDto(string Key, string Name, IReadOnlyList<PrintPageDto>
 public record PrintPageDto(string Key, string Name, bool Printable, int FormatCount);
 
 // ---------- Stock details (Inventory > Stock Position > Stock Details) ----------
-/// <param name="Committed">Still to be invoiced on confirmed customer P.O.s.</param>
+/// <param name="Committed">Still to be dispatched (delivery challan or invoice) on confirmed customer P.O.s.</param>
 /// <param name="InProduction">On draft work orders (planned, not yet produced).</param>
 /// <param name="Available">On hand − committed (can be negative: a shortage).</param>
 /// <param name="Status">OK | Reorder (available below the reorder level) | Short (available below zero).</param>
@@ -164,3 +230,28 @@ public record ItemCommitmentDto(Guid CustomerPoId, string Number, string Custome
 public record StockItemDetailsDto(ProductDto Item, StockDetailsRow Summary, IReadOnlyList<StoreBalanceDto> Stores,
     IReadOnlyList<ItemCommitmentDto> Commitments, IReadOnlyList<DocumentLinkDto> OpenWorkOrders,
     IReadOnlyList<StockLedgerRow> RecentMovements);
+
+// ---------- Delivery challans (goods leave against a confirmed P.O.; the invoice follows) ----------
+public record DeliveryChallanLineRequest([Required] Guid CustomerPoLineId, [Range(1, 1_000_000)] int Quantity);
+public record UpsertDeliveryChallanRequest(
+    [Required] Guid CustomerPoId,
+    [Required] Guid StoreId,
+    DateOnly? ChallanDate,
+    [MaxLength(30)] string? VehicleNo,
+    [MaxLength(100)] string? Transporter,
+    [MaxLength(800)] string? ShippingAddress,
+    [MaxLength(500)] string? Remarks,
+    [Required, MinLength(1)] List<DeliveryChallanLineRequest> Lines);
+/// <param name="InStore">Quantity of the item in the challan's store now.</param>
+/// <param name="CostRate">Valuation rate the goods left at (0 on a draft).</param>
+/// <param name="Rate">The P.O. line's selling rate (what the invoice bills).</param>
+public record DeliveryChallanLineDto(Guid Id, int LineNo, Guid CustomerPoLineId, Guid ProductId, string Sku, string ProductName,
+    string? Uom, string? HsnCode, int Quantity, int InStore, decimal CostRate, int InvoicedQty, int ToInvoice, decimal Rate,
+    decimal TaxRate);
+public record DeliveryChallanDto(Guid Id, string Number, string Status, Guid CustomerPoId, string PoNumber, string CustomerPoRef,
+    Guid CustomerId, string CustomerName, Guid StoreId, string StoreName, DateOnly ChallanDate, string? VehicleNo,
+    string? Transporter, string? ShippingAddress, string? Remarks, int TotalQty, int ToInvoice, decimal TotalValue,
+    string? CreatedBy, DateTime CreatedAt, DateTime? SubmittedAt, DateTime? CancelledAt,
+    IReadOnlyList<DeliveryChallanLineDto> Lines, IReadOnlyList<DocumentLinkDto> Invoices);
+public record DeliveryChallanSummaryDto(Guid Id, string Number, string Status, DateOnly ChallanDate, string PoNumber,
+    string CustomerName, string StoreName, int TotalQty, int ToInvoice, decimal TotalValue, DateTime CreatedAt);

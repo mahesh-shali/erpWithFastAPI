@@ -321,7 +321,7 @@ public sealed class InventoryService(ErpDbContext db, IStockPosting posting, ITe
         if (!string.IsNullOrWhiteSpace(search))
             q = q.Where(p => EF.Functions.ILike(p.Name, $"%{search}%") || EF.Functions.ILike(p.Sku, $"%{search}%"));
         return await q.OrderBy(p => p.Name).Take(500)
-            .Select(p => new ItemLookupDto(p.Id, p.Sku, p.Name, p.Uom!.Code, p.StockQuantity, p.UnitPrice, p.ItemType, p.TaxRate, p.HsnCode))
+            .Select(p => new ItemLookupDto(p.Id, p.Sku, p.Name, p.Uom!.Code, p.StockQuantity, p.UnitPrice, p.ItemType, p.TaxRate, p.HsnCode, p.StandardCost))
             .ToListAsync(ct);
     }
 

@@ -258,6 +258,6 @@ describe('Items screen: add with unit', () => {
     expect(await screen.findByText('Bolt')).toBeInTheDocument();
     expect(body(fetch, 'POST', '/api/products')).toEqual(
       { sku: 'SKU-9', name: 'Bolt', category: null, unitPrice: 5, stockQuantity: 100, uomId: 'u1', itemType: 'Finished Good',
-        description: null, hsnCode: null, taxRate: 18, standardCost: 0, reorderLevel: 0, leadTimeDays: 0, drawingNo: null, isActive: true });
+        description: null, hsnCode: null, taxRate: 18, standardCost: 0, reorderLevel: 0, leadTimeDays: 0, drawingNo: null, materialId: null, isActive: true });
   });
 });

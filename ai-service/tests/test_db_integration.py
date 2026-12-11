@@ -93,6 +93,24 @@ async def test_ai_user_access_reports_session_and_readable_pages(ex):
     assert active is False and pages == []
 
 
+async def test_purchase_engineering_and_labour_tables_are_tenant_scoped_for_the_ai_role(ex):
+    for t in ["vendors", "purchase_orders", "purchase_order_lines", "goods_receipts", "goods_receipt_lines", "materials",
+              "processes", "boms", "bom_lines", "bom_operations", "labour_work_orders", "labour_work_order_lines",
+              "labour_challans", "labour_challan_lines", "labour_invoices", "labour_invoice_lines",
+              "purchase_bills", "purchase_bill_lines", "debit_notes", "debit_note_lines",
+              "credit_notes", "credit_note_lines", "store_credit_notes", "store_credit_note_lines", "stores",
+              "delivery_challans", "delivery_challan_lines", "proforma_invoices", "proforma_invoice_lines"]:
+        rows = await ex.run(validate_sql(f"SELECT count(*) AS n FROM {t} WHERE organization_id <> '{ORG_A}'"), ORG_A)
+        assert rows.rows[0][0] == 0
+
+
+async def test_vendor_bank_details_and_pan_are_not_readable_by_the_ai_role(ex):
+    await ex.run(validate_sql("SELECT name, city, tax_id FROM vendors"), ORG_A)
+    for col in ["bank_account_no", "bank_ifsc", "bank_name", "pan"]:
+        with pytest.raises(QueryError):
+            await ex.run(validate_sql(f"SELECT {col} FROM vendors"), ORG_A)
+
+
 async def test_sales_flow_tables_are_tenant_scoped_for_the_ai_role(ex):
     for t in ["customer_pos", "customer_po_lines", "work_orders", "work_order_materials", "sales_invoices", "sales_invoice_lines"]:
         rows = await ex.run(validate_sql(f"SELECT count(*) AS n FROM {t} WHERE organization_id <> '{ORG_A}'"), ORG_A)
