@@ -30,4 +30,6 @@ public static class AuthClaims
 {
     public const string SessionId = "sid";
     public const string Role = "role";
+    /// <summary>Fingerprint of the browser's binding cookie, see <see cref="TokenBinding"/>.</summary>
+    public const string Binding = "bnd";
 }

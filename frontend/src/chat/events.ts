@@ -1,10 +1,10 @@
-import { refreshSession, TOKEN_KEY } from '../api/client';
+import { CLIENT_HEADERS, refreshSession, sessionMark } from '../api/client';
 import type { ChatEvent } from './api';
 
 /**
- * Live chat notices for the WEB app: a Server-Sent Events stream read with fetch() (EventSource can't send
- * the Authorization header). The server ends the stream when the access token expires; we reconnect with a
- * fresh token and emit "reconnected" so the screen re-syncs anything it missed.
+ * Live chat notices for the WEB app: a Server-Sent Events stream read with fetch(), which shows a 401
+ * (EventSource doesn't). The server ends the stream when the short-lived session cookie's token expires; we renew
+ * the session, reconnect and emit "reconnected" so the screen re-syncs anything it missed.
  * (The desktop app has its own events.ts: there the stream runs in the Electron main process.)
  */
 export function subscribeChatEvents(listener: (e: ChatEvent) => void): () => void {
@@ -12,7 +12,7 @@ export function subscribeChatEvents(listener: (e: ChatEvent) => void): () => voi
   let ctrl: AbortController | null = null;
 
   const open = () => fetch('/api/chat/stream', {
-    headers: { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY) ?? ''}`, Accept: 'text/event-stream' },
+    headers: { ...CLIENT_HEADERS, Accept: 'text/event-stream' },
     credentials: 'same-origin',
     signal: ctrl!.signal,
   });
@@ -23,8 +23,9 @@ export function subscribeChatEvents(listener: (e: ChatEvent) => void): () => voi
     while (!stopped) {
       ctrl = new AbortController();
       try {
+        const mark = sessionMark();
         let res = await open();
-        if (res.status === 401 && (await refreshSession())) res = await open();
+        if (res.status === 401 && (await refreshSession(mark))) res = await open();
         if (res.status === 401 || res.status === 403) return; // signed out, or no right to Messages
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
         await readSse(res.body, (event, data) => {

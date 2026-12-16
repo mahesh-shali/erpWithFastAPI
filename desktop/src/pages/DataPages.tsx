@@ -409,6 +409,7 @@ function ProductForm({ product, onDone }: { product: Product | null; onDone: (sa
       itemType: form.itemType, description: blank(form.description), hsnCode: blank(form.hsnCode), taxRate: Number(form.taxRate) || 0,
       standardCost: Number(form.standardCost) || 0, reorderLevel: Number(form.reorderLevel) || 0, leadTimeDays: Number(form.leadTimeDays) || 0,
       drawingNo: blank(form.drawingNo), isActive: form.isActive, materialId: form.materialId || null,
+      ...(product && { loadedStockQuantity: product.stockQuantity }),
     };
     try {
       await (product ? api.updateProduct(product.id, body) : api.createProduct(body));

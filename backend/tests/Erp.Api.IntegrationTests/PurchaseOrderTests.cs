@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Erp.Api.Contracts;
+using Erp.Api.Services;
 using Erp.Api.Domain;
 using FluentAssertions;
 
@@ -12,7 +13,7 @@ namespace Erp.Api.IntegrationTests;
 public class PurchaseOrderTests(ApiFactory factory)
 {
     private const string Pw = "Passw0rd!";
-    private static string Fy => FinancialYear.Label(DateOnly.FromDateTime(DateTime.UtcNow));
+    private static string Fy => FinancialYear.Label(TimeProvider.System.BusinessDate());
 
     private async Task<HttpClient> NewOrg()
     {
@@ -186,7 +187,7 @@ public class PurchaseOrderTests(ApiFactory factory)
     public async Task Invalid_orders_are_refused()
     {
         var s = await Arrange();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.BusinessDate();
         async Task Expect(UpsertPurchaseOrderRequest req, HttpStatusCode code) =>
             (await s.C.PostAsJsonAsync("/api/purchase-orders", req)).StatusCode.Should().Be(code);
 

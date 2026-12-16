@@ -22,7 +22,7 @@ public interface ICurrencyService
 /// <summary>Currencies and their daily rates (Master › General › Currencies), used by export invoices.</summary>
 public sealed class CurrencyService(ErpDbContext db, TimeProvider clock) : ICurrencyService
 {
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<IReadOnlyList<CurrencyDto>> ListAsync(bool activeOnly, CancellationToken ct) =>
         await db.Currencies.AsNoTracking().Where(c => !activeOnly || c.IsActive).OrderBy(c => c.Code)

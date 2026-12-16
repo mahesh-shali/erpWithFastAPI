@@ -123,6 +123,10 @@ export interface OrgUser {
   id: string; email: string; fullName: string; role: string; createdAt: string; lastLoginAt: string | null; canManage: boolean;
   twoFactorEnabled?: boolean;
 }
+export interface OrgSession {
+  id: string; userId: string; fullName: string; email: string; role: string; createdAt: string; lastSeenAt: string; expiresAt: string;
+  ipAddress: string | null; userAgent: string | null; current: boolean; canRevoke: boolean;
+}
 export interface UserRightsRow {
   pageId: number; pageKey: string; pageName: string; menu: MenuPosition;
   effective: PageRights; source: string; roleDefault: PageRights; isOverridden: boolean;
@@ -166,6 +170,8 @@ export interface UpsertProduct {
   sku: string; name: string; category: string | null; unitPrice: number; stockQuantity: number; uomId: string | null;
   itemType?: ItemType; description?: string | null; hsnCode?: string | null; taxRate?: number; standardCost?: number;
   reorderLevel?: number; leadTimeDays?: number; drawingNo?: string | null; isActive?: boolean; materialId?: string | null;
+  /** Update only: the stock figure the form was opened with, so stock that moved since isn't overwritten. */
+  loadedStockQuantity?: number;
 }
 
 // ---------- Procure-to-pay: Purchase Order (approval) -> GRN -> Store Credit Note -> Purchase Bill ----------
@@ -1158,6 +1164,12 @@ export const api = {
   roles: () => request<RoleDto[]>('/api/roles'),
   assignableRoles: () => request<RoleDto[]>('/api/roles/assignable'),
   users: () => request<OrgUser[]>('/api/users'),
+  /** Master › Active Sessions: everyone signed in to the organization. */
+  orgSessions: (search = '', page = 1) =>
+    request<PagedResult<OrgSession>>(`/api/sessions?page=${page}&pageSize=25${search ? `&search=${encodeURIComponent(search)}` : ''}`),
+  revokeOrgSession: (id: string) => request<void>(`/api/sessions/${id}`, { method: 'DELETE' }),
+  revokeUserSessions: (userId: string) => request<{ revoked: number }>(`/api/sessions/revoke-user/${userId}`, { method: 'POST' }),
+  revokeEveryone: () => request<{ revoked: number }>('/api/sessions/revoke-everyone', { method: 'POST' }),
   createUser: (u: { email: string; fullName: string; password: string; role: string }) =>
     request<OrgUser>('/api/users', { method: 'POST', body: json(u) }),
   changeRole: (id: string, role: string) =>

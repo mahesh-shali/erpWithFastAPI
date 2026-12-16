@@ -28,6 +28,13 @@ public class SalesRulesTests
         Money.Line(1, 100m, 0m, 0m).Should().Be((100m, 0m, 100m, 0m));
     }
 
+    [Fact]
+    public void A_line_is_worked_out_from_the_two_decimals_that_are_stored()
+    {
+        // The rate is saved as 33.33, so 3 of them are 99.99 (not 100).
+        Money.Line(3, 33.333m, 0m, 18m).Should().Be((99.99m, 0m, 99.99m, 18m));
+    }
+
     [Theory]
     [InlineData("1234.49", "1234", "-0.49")]
     [InlineData("1234.50", "1235", "0.50")]
@@ -68,4 +75,16 @@ public class SalesRulesTests
     [InlineData(1, 0, "OK")]
     public void Stock_status_compares_available_with_the_reorder_level(int available, int reorder, string status) =>
         StockDetailsService.StatusOf(available, reorder).Should().Be(status);
+
+    private sealed class At(string utc) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.Parse(utc, global::System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    [Theory]
+    [InlineData("2026-12-15T18:29:00Z", "2026-12-15")]
+    [InlineData("2026-12-15T18:30:00Z", "2026-12-16")]   // midnight in India
+    [InlineData("2027-03-31T20:00:00Z", "2027-04-01")]   // already the new financial year
+    public void Documents_are_dated_by_the_Indian_calendar(string utc, string expected) =>
+        new At(utc).BusinessDate().ToString("yyyy-MM-dd").Should().Be(expected);
 }

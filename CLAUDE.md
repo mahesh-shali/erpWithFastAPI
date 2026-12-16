@@ -92,6 +92,20 @@ claim; every request also checks the `user_sessions` row is active (Redis-cached
 is an HttpOnly cookie (`erp_refresh`, path `/api/auth`) with rotation + reuse detection (`Services/SessionService.cs`).
 Optional TOTP two-factor (`Services/TwoFactor.cs`: setup → enable with first code → recovery codes; a code is
 accepted once via `TwoFactorLastStep`) with a separate "remember this device" cookie (trusted devices).
+**Token binding** (`Infrastructure/TokenBinding.cs`, `ai-service/app/auth.py`; change both): sign-in and refresh also set the
+HttpOnly cookie `erp_bind` (path `/`) and sign its SHA-256 into the token (`bnd`); API and AI refuse (401) a token without its own
+cookie, so a copied token doesn't work in another browser. The API forwards the value to the AI service as `x-token-binding`.
+Anything that calls the API with a token (scripts, k6, test clients without cookies) must send that cookie too. Only desktop
+versions below 1.7.0 get unbound tokens (by user agent): they can't send it.
+**Web session** (`Infrastructure/WebSession.cs`): the web app holds no token. For browsers (header `X-ERP-Client: web`, or the
+browser's own `Sec-Fetch-Site`) sign-in/refresh put the JWT in the HttpOnly cookie `erp_session` and leave `accessToken` out of the
+body; desktop, k6 and scripts still get it in the body and send `Authorization`. With the cookie, non-GET requests need
+`X-ERP-Client: web` (CSRF), so use `request()` / `CLIENT_HEADERS` from `api/client.ts`, never a bare `fetch`. Never put a token
+back into `localStorage`; `erp.user` is display data only. Renewal is single-flight across tabs (`refreshSession(mark)`).
+**Active Sessions** (page `sessions`, `/master/sessions`, `SessionAdminService`, `api/sessions`): administrators list and end
+anyone's sessions (one, a user everywhere, everyone); Admin by default, Delete right, roles below their own (SuperAdmin: all).
+`user_sessions` has **no tenant query filter**: always filter on `OrganizationId`. End sessions only through `ISessionService` (it
+also overwrites the Redis "active" flag; a bare UPDATE works up to 30 s late).
 `/api/auth/sessions` and `/api/auth/logout-others` back the per-device sign-out screens.
 
 **Messages.** End-to-end encrypted chat between org members (`ChatController`, `Services/ChatService.cs`).
@@ -289,6 +303,12 @@ separate profiles. Don't relax the hardening in `security.ts`/`ipc.ts` or the El
   inside their transaction *before* posting stock (always P.O. first, then balances), then adjust `produced_qty` /
   `invoiced_qty`. Keep that order in any new document that consumes a P.O. (e.g. delivery challans), and recompute the
   P.O. status (Completed ⇄ Confirmed) in the same transaction.
+- **Editing or deleting a draft takes its row lock** (`db.LockAsync` inside `Tx.InTransactionAsync`), like submitting it: without
+  it a draft changed during a submit shows other quantities than the stock it moved (`StockIntegrityTests`).
+- **"Today" is `clock.BusinessDate()`** (India, UTC+5:30; `SalesSupport.cs`), never the UTC date: until 05:30 IST that is still
+  yesterday. Web: `today()` in `pages/inventory/format.ts`. Tests: `TimeProvider.System.BusinessDate()`.
+- Item saves send `loadedStockQuantity` (the stock the form was opened with): stock is only adjusted when the user changed the
+  figure, and a correction made from an out-of-date figure gets a 409. Cancelling an order (`OrderService`) reverses its ledger rows.
 - **Replacing document lines on edit:** don't set `Id = Guid.NewGuid()` on new line entities added to a tracked
   parent's collection; EF then treats them as existing rows and the UPDATE fails. Let the DB default generate it.
 - Invoice money maths lives in `Money.Line` / `Money.RoundToRupee` (API) and `lineMaths` (`InvoicePages.tsx`); change both

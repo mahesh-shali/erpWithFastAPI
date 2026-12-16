@@ -1,20 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, request, setUnauthorizedHandler, TOKEN_KEY } from './client';
-import { jsonResponse } from '../test/utils';
+import { ApiError, request, refreshSession, sessionMark, setUnauthorizedHandler, storeSession } from './client';
+import { demoUser, jsonResponse, signIn } from '../test/utils';
 
 describe('request()', () => {
-  it('attaches bearer token when present', async () => {
-    localStorage.setItem(TOKEN_KEY, 'abc');
+  it('sends our client header and leaves the session to the cookies: no token anywhere', async () => {
+    signIn();
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ ok: 1 }));
     await request('/api/x');
-    const headers = f.mock.calls[0][1]!.headers as Headers;
-    expect(headers.get('Authorization')).toBe('Bearer abc');
-  });
-
-  it('omits Authorization header when logged out', async () => {
-    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}));
-    await request('/api/x');
-    expect((f.mock.calls[0][1]!.headers as Headers).has('Authorization')).toBe(false);
+    const init = f.mock.calls[0][1]!;
+    const headers = init.headers as Headers;
+    expect(headers.get('X-ERP-Client')).toBe('web');
+    expect(headers.has('Authorization')).toBe(false);
+    expect(init.credentials).toBe('same-origin');
   });
 
   it('throws ApiError with server problem title', async () => {
@@ -43,20 +40,19 @@ describe('request()', () => {
     await expect(request('/api/x', { method: 'DELETE' })).resolves.toBeUndefined();
   });
 
-  it('refreshes the session on 401 and retries once with the new token', async () => {
-    localStorage.setItem(TOKEN_KEY, 'expired');
+  it('refreshes the session on 401 and retries once', async () => {
+    signIn();
     const f = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(jsonResponse({}, 401))                                    // original call
-      .mockResolvedValueOnce(jsonResponse({ accessToken: 'fresh', expiresAt: 'x', user: { id: 'u' } })) // refresh
+      .mockResolvedValueOnce(jsonResponse({ expiresAt: 'x', user: { id: 'u' } })) // refresh
       .mockResolvedValueOnce(jsonResponse({ ok: 1 }));                                 // retry
     await expect(request('/api/x')).resolves.toEqual({ ok: 1 });
     expect(f.mock.calls[1][0]).toBe('/api/auth/refresh');
-    expect((f.mock.calls[2][1]!.headers as Headers).get('Authorization')).toBe('Bearer fresh');
-    expect(localStorage.getItem(TOKEN_KEY)).toBe('fresh');
+    expect(f).toHaveBeenCalledTimes(3);
   });
 
   it('signs out when the refresh is also rejected', async () => {
-    localStorage.setItem(TOKEN_KEY, 'expired');
+    signIn();
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}, 401));
@@ -73,13 +69,22 @@ describe('request()', () => {
   });
 
   it('shares one refresh between concurrent 401s', async () => {
-    localStorage.setItem(TOKEN_KEY, 'expired');
-    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (input === '/api/auth/refresh') return jsonResponse({ accessToken: 'fresh', expiresAt: 'x', user: {} });
-      const auth = (init!.headers as Headers).get('Authorization');
-      return auth === 'Bearer fresh' ? jsonResponse({ ok: 1 }) : jsonResponse({}, 401);
+    signIn();
+    let renewed = false;
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (input === '/api/auth/refresh') { renewed = true; return jsonResponse({ expiresAt: 'x', user: {} }); }
+      return renewed ? jsonResponse({ ok: 1 }) : jsonResponse({}, 401);
     });
     await Promise.all([request('/api/a'), request('/api/b'), request('/api/c')]);
     expect(f.mock.calls.filter(([u]) => u === '/api/auth/refresh')).toHaveLength(1);
+  });
+
+  it('does not renew again when another tab did so meanwhile', async () => {
+    signIn();
+    const f = vi.spyOn(globalThis, 'fetch');
+    const mark = sessionMark();                                  // this tab sends a request ...
+    storeSession({ expiresAt: 'x', user: demoUser });            // ... another tab renews the session ...
+    await expect(refreshSession(mark)).resolves.toBe(true);      // ... so ours only has to be repeated
+    expect(f).not.toHaveBeenCalled();
   });
 });

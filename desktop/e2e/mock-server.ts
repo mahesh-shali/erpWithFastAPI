@@ -36,7 +36,8 @@ export async function startMockServer(): Promise<MockServer> {
   const issue = (res: http.ServerResponse, s: Session) => {
     const token = randomBytes(16).toString('hex');
     access.set(token, s);
-    res.setHeader('Set-Cookie', `erp_refresh=${s.refresh}; path=/api/auth; samesite=strict; httponly`);
+    res.setHeader('Set-Cookie', [`erp_refresh=${s.refresh}; path=/api/auth; samesite=strict; httponly`,
+      `erp_bind=${s.id}; path=/; samesite=strict; httponly`]);
     send(res, 200, { accessToken: token, expiresAt: new Date(Date.now() + 9e5).toISOString(), user, sessionId: s.id,
       sessionExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString() });
   };
@@ -53,7 +54,9 @@ export async function startMockServer(): Promise<MockServer> {
     const path = req.url ?? '';
     log.push(`${req.method} ${path}`);
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
-    const current = bearer ? access.get(bearer) : undefined;
+    const issuedTo = bearer ? access.get(bearer) : undefined;
+    // Like the real API: a token without its own binding cookie is refused.
+    const current = issuedTo && /erp_bind=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] === issuedTo.id ? issuedTo : undefined;
     const authed = current && !current.revoked;
 
     if (req.method === 'POST' && path === '/api/auth/login') {

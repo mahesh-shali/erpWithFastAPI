@@ -33,7 +33,7 @@ public interface ISalesInvoiceService
 public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock,
     IPrintTemplateService templates) : ISalesInvoiceService
 {
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<SalesInvoiceSummaryDto>> ListAsync(string? status, Guid? customerId, Guid? customerPoId, string? search,
         int page, int pageSize, CancellationToken ct, string? invoiceType = null)
@@ -115,23 +115,30 @@ public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, 
     public async Task<SalesInvoiceDto> UpdateAsync(Guid id, UpsertSalesInvoiceRequest req, CancellationToken ct)
     {
         var v = await ValidateAsync(req, ct);
-        var inv = await db.SalesInvoices.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct)
-                  ?? throw new NotFoundException("Invoice not found.");
-        if (inv.Status != DocStatus.Draft) throw new DomainException($"A {inv.Status.ToLowerInvariant()} invoice can't be edited.");
-        db.SalesInvoiceLines.RemoveRange(inv.Lines);
-        inv.Lines = [];
-        Apply(inv, req, v);
-        await db.SaveChangesAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            // Locked, so it can't be submitted between the check and the save (submitting locks the row too).
+            var inv = await db.LockAsync<SalesInvoice>("sales_invoices", id, "Invoice not found.", ct);
+            if (inv.Status != DocStatus.Draft) throw new DomainException($"A {inv.Status.ToLowerInvariant()} invoice can't be edited.");
+            await db.Entry(inv).Collection(x => x.Lines).LoadAsync(ct);
+            db.SalesInvoiceLines.RemoveRange(inv.Lines);
+            inv.Lines = [];
+            Apply(inv, req, v);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
         return await GetAsync(id, ct);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct)
-    {
-        var inv = await db.SalesInvoices.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Invoice not found.");
-        if (inv.Status != DocStatus.Draft) throw new DomainException("Only drafts can be deleted; cancel a submitted invoice instead.");
-        db.SalesInvoices.Remove(inv);
-        await db.SaveChangesAsync(ct);
-    }
+    public async Task DeleteAsync(Guid id, CancellationToken ct) =>
+        await db.InTransactionAsync(async () =>
+        {
+            var inv = await db.LockAsync<SalesInvoice>("sales_invoices", id, "Invoice not found.", ct);
+            if (inv.Status != DocStatus.Draft) throw new DomainException("Only drafts can be deleted; cancel a submitted invoice instead.");
+            db.SalesInvoices.Remove(inv);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
 
     public async Task<SalesInvoiceDto> SubmitAsync(Guid id, CancellationToken ct)
     {
@@ -407,7 +414,9 @@ public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, 
         {
             // Export: the rupee rate comes from the foreign rate; under LUT the supply is zero-rated.
             var taxRate = ex?.TaxMode == ExportTaxMode.Lut ? 0 : x.Req.TaxRate ?? x.PoLine?.TaxRate ?? x.Product.TaxRate;
-            var rate = ex is null ? x.Req.Rate : Money.R2(x.Req.ForeignRate!.Value * ex.ExchangeRate);
+            // From the foreign rate as it is stored (4 decimals).
+            var foreign = ex is null ? (decimal?)null : Math.Round(x.Req.ForeignRate!.Value, 4, MidpointRounding.AwayFromZero);
+            var rate = ex is null ? x.Req.Rate : Money.R2(foreign!.Value * ex.ExchangeRate);
             var m = Money.Line(x.Req.Quantity, rate, x.Req.DiscountPercent, taxRate);
             gross += m.Gross;
             discount += m.Discount;
@@ -415,7 +424,7 @@ public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, 
             {
                 LineNo = i + 1, ProductId = x.Product.Id, CustomerPoLineId = x.PoLine?.Id, DeliveryChallanLineId = x.DcLine?.Id,
                 HsnCode = x.Product.HsnCode, Quantity = x.Req.Quantity, Rate = rate, DiscountPercent = x.Req.DiscountPercent,
-                ForeignRate = ex is null ? null : x.Req.ForeignRate,
+                ForeignRate = foreign,
                 Amount = m.Amount, TaxRate = taxRate, TaxAmount = m.Tax, Total = m.Amount + m.Tax,
             };
         }).ToList();

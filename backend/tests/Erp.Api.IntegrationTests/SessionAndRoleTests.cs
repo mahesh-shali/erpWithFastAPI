@@ -31,6 +31,10 @@ public class SessionAndRoleTests(ApiFactory factory)
     private static void UseToken(HttpClient c, AuthResponse a) =>
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", a.AccessToken);
 
+    /// <summary>For RawClient: the binding cookie a browser would send along with the token (see TokenBindingTests).</summary>
+    private static void UseBinding(HttpClient c, HttpResponseMessage login) => c.DefaultRequestHeaders.Add("Cookie",
+        login.Headers.GetValues("Set-Cookie").Select(v => v.Split(';')[0]).Single(v => v.StartsWith("erp_bind=")));
+
     private async Task<(HttpClient Client, AuthResponse Auth)> RegisterNewOrg()
     {
         var c = factory.CreateClient();
@@ -69,6 +73,7 @@ public class SessionAndRoleTests(ApiFactory factory)
 
         var auth = (await r1.Content.ReadFromJsonAsync<AuthResponse>())!;
         UseToken(c, auth);
+        UseBinding(c, login);
         (await c.GetAsync("/api/products?pageSize=1")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Replaying the rotated-out token is refused (within the grace window the session survives)
@@ -83,6 +88,7 @@ public class SessionAndRoleTests(ApiFactory factory)
         var login = await c.PostAsJsonAsync("/api/auth/login", new LoginRequest("admin@demo.com", "Admin@123"));
         var refresh = RefreshCookie(login)!;
         UseToken(c, (await login.Content.ReadFromJsonAsync<AuthResponse>())!);
+        UseBinding(c, login);
         (await c.GetAsync("/api/products?pageSize=1")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await c.PostAsync("/api/auth/logout", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);

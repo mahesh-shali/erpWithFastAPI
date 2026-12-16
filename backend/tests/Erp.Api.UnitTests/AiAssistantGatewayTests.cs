@@ -42,6 +42,18 @@ public class AiAssistantGatewayTests
             NullLogger<GrpcAiAssistantGateway>.Instance);
 
     [Fact]
+    public async Task Forwards_the_binding_value_only_when_there_is_one()
+    {
+        var client = new FakeClient(_ => new ChatReply());
+
+        await Gateway(client).ChatAsync(new CallerToken("t", "bind-1"), "q", [], null, CancellationToken.None);
+        client.Headers!.GetValue("x-token-binding").Should().Be("bind-1");
+
+        await Gateway(client).ChatAsync("t", "q", [], null, CancellationToken.None);
+        client.Headers!.GetValue("x-token-binding").Should().BeNull();
+    }
+
+    [Fact]
     public async Task Forwards_token_question_and_history_and_parses_rows()
     {
         var client = new FakeClient(_ => new ChatReply

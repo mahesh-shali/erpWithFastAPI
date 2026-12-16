@@ -30,7 +30,7 @@ public interface IDebitNoteService
 public sealed class DebitNoteService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : IDebitNoteService
 {
     private const string NumberPrefix = "DN";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<DebitNoteSummaryDto>> ListAsync(string? status, string? kind, Guid? vendorId, string? search, int page,
         int pageSize, CancellationToken ct)

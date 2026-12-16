@@ -1,5 +1,14 @@
-export const TOKEN_KEY = 'erp.token';
+/**
+ * Who is signed in, for drawing the screen only. The session itself is HttpOnly cookies (erp_session and friends) that
+ * this code can't read: there is no token here to copy, and editing this entry gives no access.
+ */
 export const USER_KEY = 'erp.user';
+/** Changes whenever any tab signs in or renews the session, so tabs don't renew it twice. */
+const RENEWED_KEY = 'erp.renewed';
+globalThis.localStorage?.removeItem('erp.token'); // left behind by versions that kept the token here
+
+/** Required by the API on cookie-authenticated requests; other sites can't send it (CSRF). */
+export const CLIENT_HEADERS = { 'X-ERP-Client': 'web' } as const;
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -14,9 +23,9 @@ export interface UserDto {
   role: 'SuperAdmin' | 'Admin' | 'Manager' | 'User';
   organizationId: string;
 }
-/** The refresh token never appears here: the server keeps it in an HttpOnly cookie. */
+/** No tokens here: the server sets them as HttpOnly cookies. */
 export interface AuthResponse {
-  accessToken: string; expiresAt: string; user: UserDto; sessionId?: string; sessionExpiresAt?: string;
+  expiresAt: string; user: UserDto; sessionId?: string; sessionExpiresAt?: string;
 }
 /** Login answer when the password was right but the account has two-factor sign-in: send the login again with a code. */
 export interface TwoFactorChallenge { twoFactorRequired: true }
@@ -51,22 +60,32 @@ let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn; };
 
 export function storeSession(res: AuthResponse) {
-  localStorage.setItem(TOKEN_KEY, res.accessToken);
   localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+  localStorage.setItem(RENEWED_KEY, `${Date.now()}-${Math.random()}`);
 }
 
 // ---------- Silent session refresh ----------
-// Access tokens are short-lived. On a 401 we ask /api/auth/refresh for a new one (the HttpOnly
-// refresh cookie is sent automatically) and retry the request once. Concurrent 401s share one refresh.
+// The session cookie is short-lived. On a 401 we ask /api/auth/refresh for a new one (the HttpOnly refresh
+// cookie is sent automatically) and retry the request once. Concurrent 401s share one refresh, also across
+// tabs: the refresh cookie works once, so a second tab's refresh would be refused and sign both tabs out.
 let refreshing: Promise<boolean> | null = null;
 
-export function refreshSession(): Promise<boolean> {
+/** Take this before a request and pass it to refreshSession() if the answer is 401. */
+export const sessionMark = () => localStorage.getItem(RENEWED_KEY);
+
+const oneTabAtATime = <T,>(fn: () => Promise<T>): Promise<T> =>
+  navigator.locks ? navigator.locks.request('erp-session-refresh', fn) as Promise<T> : fn(); // plain-http sites have no locks
+
+export function refreshSession(mark: string | null): Promise<boolean> {
   refreshing ??= (async () => {
     try {
-      const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' });
-      if (!res.ok) return false;
-      storeSession(await res.json());
-      return true;
+      return await oneTabAtATime(async () => {
+        if (sessionMark() !== mark) return true; // renewed meanwhile, here or in another tab
+        const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin', headers: CLIENT_HEADERS });
+        if (!res.ok) return false;
+        storeSession(await res.json());
+        return true;
+      });
     } catch {
       return false;
     } finally {
@@ -79,18 +98,14 @@ export function refreshSession(): Promise<boolean> {
 const isAuthEndpoint = (path: string) => path.startsWith('/api/auth/');
 
 export async function request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
-  const token = localStorage.getItem(TOKEN_KEY);
-  const headers = new Headers(init.headers);
-  headers.set('Content-Type', 'application/json');
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const mark = sessionMark();
+  const signedIn = localStorage.getItem(USER_KEY) !== null;
+  const headers = new Headers({ ...CLIENT_HEADERS, 'Content-Type': 'application/json' });
+  new Headers(init.headers).forEach((v, k) => headers.set(k, v));
 
   const res = await fetch(path, { ...init, headers, credentials: 'same-origin' });
   if (res.status === 401 && !isAuthEndpoint(path)) {
-    if (!retried) {
-      // Another tab may already have refreshed (the token in storage changed): just retry with it.
-      const tokenChanged = localStorage.getItem(TOKEN_KEY) !== token;
-      if (tokenChanged || (token && await refreshSession())) return request<T>(path, init, true);
-    }
+    if (!retried && signedIn && await refreshSession(mark)) return request<T>(path, init, true);
     onUnauthorized?.();
   }
   if (!res.ok) {
@@ -139,6 +154,10 @@ export interface OrgUser {
   id: string; email: string; fullName: string; role: string; createdAt: string; lastLoginAt: string | null; canManage: boolean;
   twoFactorEnabled?: boolean;
 }
+export interface OrgSession {
+  id: string; userId: string; fullName: string; email: string; role: string; createdAt: string; lastSeenAt: string; expiresAt: string;
+  ipAddress: string | null; userAgent: string | null; current: boolean; canRevoke: boolean;
+}
 export interface UserRightsRow {
   pageId: number; pageKey: string; pageName: string; menu: MenuPosition;
   effective: PageRights; source: string; roleDefault: PageRights; isOverridden: boolean;
@@ -182,6 +201,8 @@ export interface UpsertProduct {
   sku: string; name: string; category: string | null; unitPrice: number; stockQuantity: number; uomId: string | null;
   itemType?: ItemType; description?: string | null; hsnCode?: string | null; taxRate?: number; standardCost?: number;
   reorderLevel?: number; leadTimeDays?: number; drawingNo?: string | null; isActive?: boolean; materialId?: string | null;
+  /** Update only: the stock figure the form was opened with, so stock that moved since isn't overwritten. */
+  loadedStockQuantity?: number;
 }
 
 // ---------- Procure-to-pay: Purchase Order (approval) -> GRN -> Store Credit Note -> Purchase Bill ----------
@@ -1179,6 +1200,12 @@ export const api = {
   roles: () => request<RoleDto[]>('/api/roles'),
   assignableRoles: () => request<RoleDto[]>('/api/roles/assignable'),
   users: () => request<OrgUser[]>('/api/users'),
+  /** Master › Active Sessions: everyone signed in to the organization. */
+  orgSessions: (search = '', page = 1) =>
+    request<PagedResult<OrgSession>>(`/api/sessions?page=${page}&pageSize=25${search ? `&search=${encodeURIComponent(search)}` : ''}`),
+  revokeOrgSession: (id: string) => request<void>(`/api/sessions/${id}`, { method: 'DELETE' }),
+  revokeUserSessions: (userId: string) => request<{ revoked: number }>(`/api/sessions/revoke-user/${userId}`, { method: 'POST' }),
+  revokeEveryone: () => request<{ revoked: number }>('/api/sessions/revoke-everyone', { method: 'POST' }),
   createUser: (u: { email: string; fullName: string; password: string; role: string }) =>
     request<OrgUser>('/api/users', { method: 'POST', body: json(u) }),
   changeRole: (id: string, role: string) =>

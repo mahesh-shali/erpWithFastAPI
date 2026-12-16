@@ -57,4 +57,13 @@ public class ValuationTests
         var act = () => Valuation.Apply(0, 0, 0, 5, null);
         act.Should().Throw<ArgumentException>();
     }
+
+    [Fact]
+    public void The_ledger_value_change_always_explains_the_new_balance()
+    {
+        // 10 left worth 50; taking 8 back out at the 100 they once came in at can't remove more value than there is.
+        var r = Valuation.Apply(10, 5m, 50m, -8, 100m);
+        r.ValueAfter.Should().Be(0m);
+        r.ValueChange.Should().Be(-50m);
+    }
 }

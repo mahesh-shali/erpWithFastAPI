@@ -16,7 +16,7 @@ const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** Same maths as the API (Money.Line): discount first, GST on the taxable value, each rounded to paise. */
 export function lineMaths(qty: number, rateValue: number, discount: number, taxRate: number) {
-  const gross = r2(qty * rateValue);
+  const gross = r2(qty * r2(rateValue));
   const amount = r2(gross * (100 - discount) / 100);
   const tax = r2(amount * taxRate / 100);
   return { gross, discount: r2(gross - amount), amount, tax, total: r2(amount + tax) };

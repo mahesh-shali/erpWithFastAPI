@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App';
-import { TOKEN_KEY } from './api/client';
+import { USER_KEY } from './api/client';
 import { calls, jsonResponse, mockApi, perm, renderWithProviders, signIn, type Route } from './test/utils';
 
 /** Every screen's data endpoint answers with empty data; only routing and guards are under test. */
@@ -80,6 +80,7 @@ const EMPTY: Route[] = [
   ['GET', '/api/enquiries*', { items: [], page: 1, pageSize: 25, total: 0 }],
   ['GET', '/api/checklists*', []],
   ['GET', '/api/currencies*', []],
+  ['GET', '/api/sessions*', { items: [], page: 1, pageSize: 25, total: 0 }],
   ['GET', '/api/item-categories*', []],
   ['GET', '/api/hsn-codes*', []],
   ['GET', '/api/materials*', []],
@@ -112,6 +113,7 @@ const ALL_PAGES = [
   perm('orders', 'VR', { name: 'Sales Orders', route: '/sales/orders' }),
   perm('master-users', 'VR', { name: 'Users', route: '/master/users' }),
   perm('master-user-rights', 'VR', { name: 'User Rights', route: '/master/user-rights' }),
+  perm('sessions', 'VRD', { name: 'Active Sessions', route: '/master/sessions' }),
   perm('master-role-rights', 'VR', { name: 'Role Rights', route: '/master/role-rights' }),
   perm('master-pages', 'VR', { name: 'Pages', route: '/master/pages' }),
   perm('uom', 'VR', { name: 'Units of Measure', route: '/master/uom' }),
@@ -191,6 +193,7 @@ describe('App routing', () => {
     ['/sales/enquiries/new', 'New enquiry'],
     ['/master/checklists', 'Checklists'],
     ['/master/currencies', 'Currencies'],
+    ['/master/sessions', 'Active Sessions'],
     ['/master/categories', 'Categories'],
     ['/master/hsn-codes', 'HSN / SAC codes'],
     ['/master/materials', 'Materials'],
@@ -278,14 +281,14 @@ describe('App routing', () => {
     await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(calls(spy)).toContain('POST /api/auth/logout'));
-    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(localStorage.getItem(USER_KEY)).toBeNull();
     expect(await screen.findByRole('button', { name: /sign in|log in/i })).toBeInTheDocument();
   });
 });
 
 describe('Reopens where the user left off', () => {
   const KEY = 'erp:last-page';
-  const AUTH = { accessToken: 'jwt', expiresAt: '2030-01-01', user: { id: 'u1', email: 'admin@demo.com', fullName: 'Demo Admin',
+  const AUTH = { expiresAt: '2030-01-01', user: { id: 'u1', email: 'admin@demo.com', fullName: 'Demo Admin',
     role: 'Admin', organizationId: '11111111-1111-1111-1111-111111111111' } };
 
   async function signInThroughTheForm() {

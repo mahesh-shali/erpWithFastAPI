@@ -17,13 +17,23 @@ public record LoginRequest([Required, EmailAddress, MaxLength(320)] string Email
 /// <summary>Login answer when the password was right but a two-factor code is still needed (send it with the login again).</summary>
 public record TwoFactorChallengeResponse(bool TwoFactorRequired = true);
 
-/// <summary>The refresh token is NOT in the body: it is set as an HttpOnly cookie (erp_refresh).</summary>
-public record AuthResponse(string AccessToken, DateTime ExpiresAt, UserDto User, Guid SessionId, DateTime SessionExpiresAt);
+/// <summary>
+/// The refresh token is NOT in the body: it is set as an HttpOnly cookie (erp_refresh). Browsers don't get the access
+/// token in the body either (the property is left out): theirs is the HttpOnly cookie erp_session, see WebSession.
+/// </summary>
+public record AuthResponse(
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? AccessToken, DateTime ExpiresAt, UserDto User, Guid SessionId, DateTime SessionExpiresAt);
 
 public record UserDto(Guid Id, string Email, string FullName, string Role, Guid OrganizationId);
 
 public record SessionDto(Guid Id, DateTime CreatedAt, DateTime LastSeenAt, DateTime ExpiresAt,
     string? IpAddress, string? UserAgent, bool Current);
+
+/// <summary>Master › Active Sessions. CanRevoke: the caller may end it (role below theirs, or their own other device).</summary>
+public record OrgSessionDto(Guid Id, Guid UserId, string FullName, string Email, string Role, DateTime CreatedAt, DateTime LastSeenAt,
+    DateTime ExpiresAt, string? IpAddress, string? UserAgent, bool Current, bool CanRevoke);
+public record RevokedSessionsDto(int Revoked);
 
 // ---------- Users & roles (Master) ----------
 public record RoleDto(int Id, string Name, string? Description, int Level);
@@ -141,6 +151,8 @@ public record ProductDto(Guid Id, string Sku, string Name, string? Category, dec
     Guid? MaterialId = null, string? Material = null);
 /// <summary>
 /// StockQuantity: on create, opening stock in the default store; on update, a change is posted there as an adjustment.
+/// LoadedStockQuantity: on update, the stock figure the form was opened with; when StockQuantity still equals it the stock is
+/// left alone, and changing a figure that is out of date is refused. Null = StockQuantity is always applied.
 /// ItemType null = Finished Good.
 /// </summary>
 public record UpsertProductRequest(
@@ -159,7 +171,8 @@ public record UpsertProductRequest(
     [Range(0, 3650)] int LeadTimeDays = 0,
     [MaxLength(50)] string? DrawingNo = null,
     bool IsActive = true,
-    Guid? MaterialId = null);
+    Guid? MaterialId = null,
+    int? LoadedStockQuantity = null);
 
 // ---------- Orders ----------
 public record OrderItemRequest([Required] Guid ProductId, [Range(1, 10_000)] int Quantity);

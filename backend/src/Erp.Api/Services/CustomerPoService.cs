@@ -31,7 +31,7 @@ public interface ICustomerPoService
 /// </summary>
 public sealed class CustomerPoService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : ICustomerPoService
 {
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<CustomerPoSummaryDto>> ListAsync(string? status, string? approval, Guid? customerId, string? search,
         int page, int pageSize, CancellationToken ct)

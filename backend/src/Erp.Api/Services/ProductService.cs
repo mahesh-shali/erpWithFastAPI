@@ -102,7 +102,15 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
             if (p.Sku != req.Sku && await db.Products.AnyAsync(x => x.Sku == req.Sku && x.Id != id, ct))
                 throw new ConflictException($"SKU {req.Sku} already exists.");
             await CheckMaterialAsync(req.MaterialId, p.MaterialId, ct);
-            var change = req.StockQuantity - p.StockQuantity;
+            // The form sends back the stock it was opened with: unless the user changed the figure, stock that has moved
+            // since (or a cached list that was behind) must not be "corrected" back.
+            var edited = req.LoadedStockQuantity is not { } loaded || req.StockQuantity != loaded;
+            if (edited && req.LoadedStockQuantity is { } seen && seen != p.StockQuantity)
+            {
+                await InvalidateAsync(ct);   // so reopening the item shows the figure below
+                throw new ConflictException($"The stock of {p.Sku} is now {p.StockQuantity} (it was {seen} when you opened it). Reopen the item and correct the stock again.");
+            }
+            var change = edited ? req.StockQuantity - p.StockQuantity : 0;
             Apply(p, req, await ItemMasters.CategoryAsync(db, tenant.OrganizationId, req.Category, p.Category, ct),
                 await ItemMasters.HsnAsync(db, tenant.OrganizationId, req.HsnCode, p.HsnCode, req.TaxRate, ct));
             await db.SaveChangesAsync(ct);
@@ -121,7 +129,7 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
         return await GetDtoAsync(id, ct);
     }
 
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
@@ -201,6 +209,7 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
             || await db.SalesQuotationLines.AnyAsync(l => l.ProductId == id, ct)
             || await db.CustomerEnquiryLines.AnyAsync(l => l.ProductId == id, ct)
             || await db.DeliveryChallanLines.AnyAsync(l => l.ProductId == id, ct)
+            || await db.LabourWorkOrderLines.AnyAsync(l => l.ProductId == id, ct)
             || await db.Boms.AnyAsync(b => b.ProductId == id, ct) || await db.BomLines.AnyAsync(l => l.ProductId == id, ct))
             throw new ConflictException("This product is used on orders or stock entries and can't be deleted. Deactivate it instead.");
         var n = await db.Products.Where(p => p.Id == id).ExecuteDeleteAsync(ct);

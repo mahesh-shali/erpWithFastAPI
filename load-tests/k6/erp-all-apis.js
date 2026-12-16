@@ -89,9 +89,12 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const chance = (p) => Math.random() < p;
 const think = (scale = 1) => THINK > 0 && sleep(THINK * scale * (0.5 + Math.random()));
 
-function req(method, path, token, { body, name, type = 'read', expect = [200] } = {}) {
+// `auth` = what login() returns: an access token works only together with its own binding cookie, and VUs don't
+// share setup()'s cookie jar. `replace`: a VU's jar may hold the cookie of another user (authFlow).
+function req(method, path, auth, { body, name, type = 'read', expect = [200] } = {}) {
   const params = {
-    headers: token ? { ...json, Authorization: `Bearer ${token}` } : json,
+    headers: auth ? { ...json, Authorization: `Bearer ${auth.token}` } : json,
+    cookies: auth ? { erp_bind: { value: auth.binding, replace: true } } : {},
     tags: { name: name || `${method} ${path}`, type },
     responseCallback: http.expectedStatuses(...expect),
   };
@@ -103,7 +106,7 @@ function req(method, path, token, { body, name, type = 'read', expect = [200] } 
 
 function login(email, password) {
   const res = req('POST', '/api/auth/login', null, { body: { email, password }, name: 'POST /api/auth/login', type: 'auth' });
-  return res.status === 200 ? res.json('accessToken') : null;
+  return res.status === 200 ? { token: res.json('accessToken'), binding: res.cookies.erp_bind[0].value } : null;
 }
 
 function totalDuration(s) {

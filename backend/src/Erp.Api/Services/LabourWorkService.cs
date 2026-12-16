@@ -24,7 +24,7 @@ public interface ILabourWorkOrderService
 public sealed class LabourWorkOrderService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : ILabourWorkOrderService
 {
     private const string NumberPrefix = "LW";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<LabourWorkOrderSummaryDto>> ListAsync(string? status, Guid? customerId, string? search, int page, int pageSize,
         CancellationToken ct)
@@ -190,7 +190,7 @@ public interface ILabourChallanService
 public sealed class LabourChallanService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : ILabourChallanService
 {
     private const string NumberPrefix = "LDC";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<LabourChallanSummaryDto>> ListAsync(string? status, Guid? labourWorkOrderId, bool toInvoice, string? search,
         int page, int pageSize, CancellationToken ct)
@@ -390,7 +390,7 @@ public interface ILabourInvoiceService
 public sealed class LabourInvoiceService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : ILabourInvoiceService
 {
     private const string NumberPrefix = "LI";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<LabourInvoiceSummaryDto>> ListAsync(string? status, string? search, int page, int pageSize, CancellationToken ct)
     {

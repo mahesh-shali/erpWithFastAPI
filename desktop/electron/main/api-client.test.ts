@@ -20,6 +20,8 @@ function json(body: unknown, status = 200, cookies: string[] = []) {
 const authBody = (token: string) => ({ accessToken: token, expiresAt: 'x', user, sessionExpiresAt: '2030-01-01T00:00:00Z' });
 const refreshCookie = (v: string) => `erp_refresh=${v}; path=/api/auth; secure; samesite=strict; httponly`;
 
+const bindingCookie = (v: string) => `erp_bind=${v}; path=/; secure; samesite=strict; httponly`;
+
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
 function setup(handler: Handler, store = new MemoryStore()) {
   const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => handler(String(url), init ?? {}));
@@ -219,6 +221,32 @@ describe('ApiClient', () => {
     expect(store.token).toBeNull();
     expect(client.currentUser).toBeNull();
     expect(onSignedOut).not.toHaveBeenCalled(); // user-initiated
+  });
+});
+
+describe('token binding', () => {
+  it('sends the binding cookie with every request and stream, takes the new one on refresh, drops it on sign-out', async () => {
+    let token = '';
+    const { client, header, fetchMock } = setup((url, init) => {
+      if (url.endsWith('/login')) { token = 'jwt-1'; return json(authBody(token), 200, [refreshCookie('r1'), bindingCookie('b1')]); }
+      if (url.endsWith('/refresh')) { token = 'jwt-3'; return json(authBody(token), 200, [refreshCookie('r2'), bindingCookie('b2')]); }
+      if (url.endsWith('/logout')) return json(null, 204);
+      return json({}, (init.headers as Record<string, string>).Authorization === `Bearer ${token}` ? 200 : 401);
+    });
+    await client.login('a@b.c', 'p');
+    await client.request('GET', '/api/products');
+    expect(header(1, 'Cookie')).toBe('erp_bind=b1'); // and not the refresh token
+    await client.openStream('/api/chat/stream', new AbortController().signal);
+    expect(header(2, 'Cookie')).toBe('erp_bind=b1');
+
+    token = 'jwt-2'; // the server no longer accepts jwt-1
+    expect((await client.request('GET', '/api/products')).status).toBe(200);
+    expect(header(4, 'Cookie')).toBe('erp_refresh=r1; erp_bind=b1');
+    expect(header(5, 'Cookie')).toBe('erp_bind=b2');
+
+    await client.logout();
+    await client.login('a@b.c', 'p');
+    expect(header(fetchMock.mock.calls.length - 1, 'Cookie')).toBeUndefined();
   });
 });
 

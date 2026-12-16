@@ -31,7 +31,7 @@ public interface ICreditNoteService
 public sealed class CreditNoteService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : ICreditNoteService
 {
     private const string NumberPrefix = "CN";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<CreditNoteSummaryDto>> ListAsync(string? status, string? kind, Guid? customerId, Guid? salesInvoiceId,
         string? search, int page, int pageSize, CancellationToken ct)

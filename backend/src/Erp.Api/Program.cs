@@ -60,6 +60,7 @@ builder.Services.AddSingleton<ITokenService, TokenService>();
 builder.Services.AddScoped<ISessionService, SessionService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
 builder.Services.AddScoped<IMasterService, MasterService>();
+builder.Services.AddScoped<ISessionAdminService, SessionAdminService>();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PagePolicyProvider>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PageRequirementHandler>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -178,11 +179,27 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         // A valid signature isn't enough: the token's login session must still be active
         // (not logged out, revoked, or expired). Cached in Redis, see SessionService.IsActiveAsync.
+        // And it must come from the browser it was issued to, see TokenBinding.
         o.Events = new JwtBearerEvents
         {
+            OnMessageReceived = ctx =>
+            {
+                ctx.Token = WebSession.TokenFrom(ctx.Request); // the web app's cookie; null = use the Authorization header
+                return Task.CompletedTask;
+            },
             OnTokenValidated = async ctx =>
             {
                 var sid = ctx.Principal?.FindFirstValue(AuthClaims.SessionId);
+                if (!TokenBinding.Matches(ctx.Principal?.FindFirstValue(AuthClaims.Binding),
+                        ctx.Request.Cookies[TokenBinding.CookieName]))
+                {
+                    // Also happens when someone signs in as another user in a second tab, so the session stays alive.
+                    ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Erp.Api.TokenBinding")
+                        .LogWarning("Access token of session {SessionId} refused: not sent by the browser it was issued to ({Ip})",
+                            sid, ctx.HttpContext.Connection.RemoteIpAddress);
+                    ctx.Fail("The token was issued to another browser.");
+                    return;
+                }
                 var sessions = ctx.HttpContext.RequestServices.GetRequiredService<ISessionService>();
                 if (!Guid.TryParse(sid, out var id) || !await sessions.IsActiveAsync(id, ctx.HttpContext.RequestAborted))
                     ctx.Fail("Session is no longer active.");

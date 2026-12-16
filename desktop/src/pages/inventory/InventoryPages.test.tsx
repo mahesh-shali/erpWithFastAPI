@@ -260,4 +260,18 @@ describe('Items screen: add with unit', () => {
       { sku: 'SKU-9', name: 'Bolt', category: null, unitPrice: 5, stockQuantity: 100, uomId: 'u1', itemType: 'Finished Good',
         description: null, hsnCode: null, taxRate: 18, standardCost: 0, reorderLevel: 0, leadTimeDays: 0, drawingNo: null, materialId: null, isActive: true });
   });
+
+  it('sends the stock the form was opened with, so a rename cannot undo stock that moved since', async () => {
+    const widget = { id: 'p1', sku: 'SKU-1', name: 'Widget', category: 'Tools', unitPrice: 120, stockQuantity: 40, uomId: 'u1', uom: 'NOS' };
+    const { fetch } = renderScreen(<ProductsPage />, [perm('products', 'VRWUD')], [
+      ['GET', '/api/products*', { items: [widget], page: 1, pageSize: 25, total: 1 }],
+      ['GET', '/api/stock/uoms', uoms],
+      ['PUT', '/api/products/p1', widget],
+    ]);
+    await userEvent.click(await screen.findByRole('button', { name: /^Edit/ }));
+    const form = screen.getByRole('form', { name: 'Edit item' });
+    await userEvent.type(within(form).getByLabelText('Name'), ' XL');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body(fetch, 'PUT', '/api/products/p1')).toMatchObject({ name: 'Widget XL', stockQuantity: 40, loadedStockQuantity: 40 }));
+  });
 });

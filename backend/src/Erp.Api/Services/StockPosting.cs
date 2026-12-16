@@ -53,7 +53,7 @@ public static class Valuation
             var r = rate ?? valuationRate;
             var valueChange = Math.Round(change * r, 2);
             var valueAfter = qtyAfter == 0 ? 0 : Math.Max(0, value + valueChange);
-            if (qtyAfter == 0) valueChange = -value;
+            valueChange = valueAfter - value;   // never more than the store holds, so the ledger always adds up to the balance
             var newRate = qtyAfter == 0 ? valuationRate : rate is null ? valuationRate : Math.Round(valueAfter / qtyAfter, 4);
             return (r, valueChange, qtyAfter, newRate, valueAfter);
         }
@@ -115,7 +115,7 @@ public sealed class StockPosting(ErpDbContext db, ITenantContext tenant, TimePro
                     .Select(p => new { p.Id, p.StockQuantity, p.UnitPrice }).ToListAsync(ct);
                 if (opening.Count > 0)
                 {
-                    var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+                    var today = clock.BusinessDate();
                     await PostAsync(opening.Select(p => new StockMovement(p.Id, store.Id, p.StockQuantity, p.UnitPrice)).ToList(),
                         new Voucher(VoucherType.Opening, null, "OPENING", today), ct, updateProducts: false);
                 }

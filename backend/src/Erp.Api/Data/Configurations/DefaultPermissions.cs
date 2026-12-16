@@ -93,6 +93,7 @@ public static class DefaultPermissions
         P(6,  PageKeys.MasterUsers,      "Users",               "/master/users",              101, 10),
         P(7,  PageKeys.MasterUserRights, "User Rights",         "/master/user-rights",        101, 20),
         P(8,  PageKeys.MasterRoleRights, "Role Rights",         "/master/role-rights",        101, 30),
+        P(69, PageKeys.Sessions,         "Active Sessions",     "/master/sessions",           101, 40),
         P(2,  PageKeys.Customers,        "Customers",           "/master/customers",          102, 10),
         P(10, PageKeys.Vendors,          "Vendors",             "/master/vendors",            103, 10),
         // Items (key "products") moved from Master > Products to Master > Inventory; group 104 is kept, now empty.
@@ -177,6 +178,7 @@ public static class DefaultPermissions
         [PageKeys.SettingsUsers] = "U", // Manager inherits it: managers edit Users' accounts
         [PageKeys.MasterUsers] = "VRWUD",
         [PageKeys.MasterUserRights] = "VRU",
+        [PageKeys.Sessions] = "VRD",
         [PageKeys.MasterPages] = "VR",
         [PageKeys.Customers] = "VRWUD",
         [PageKeys.Vendors] = "VRWUD",
@@ -238,8 +240,8 @@ public static class DefaultPermissions
         [PageKeys.PurchaseReport] = "VR",
     };
 
-    /// <summary>Pages only administrators get by default: rights administration and the Pages master.</summary>
-    private static readonly HashSet<string> AdminOnlyPages = [PageKeys.MasterUserRights, PageKeys.MasterRoleRights, PageKeys.MasterPages];
+    /// <summary>Pages only administrators get by default: rights administration, the Pages master and everyone's sessions.</summary>
+    private static readonly HashSet<string> AdminOnlyPages = [PageKeys.MasterUserRights, PageKeys.MasterRoleRights, PageKeys.MasterPages, PageKeys.Sessions];
 
     /// <summary>
     /// Manager defaults: everything an Admin works with, without deleting and without rights administration.

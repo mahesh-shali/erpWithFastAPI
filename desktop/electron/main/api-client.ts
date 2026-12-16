@@ -37,6 +37,9 @@ interface AuthResponseBody {
   sessionExpiresAt?: string;
 }
 
+/** The API's token-binding cookie: an access token is refused unless this value comes with it. */
+const BINDING_COOKIE = 'erp_bind';
+
 const MAX_BODY_BYTES = 1_000_000;
 /** Relative API paths only: no scheme, host, "..", backslashes or control characters. */
 const PATH_RE = /^\/(api|ai)\/[A-Za-z0-9\-._~/?=&%:,+]*$/;
@@ -82,11 +85,14 @@ export function unbindTrust(stored: string | null | undefined, origin: string): 
  * - Refresh token: the API sets it as an HttpOnly cookie; we read it from Set-Cookie, keep it in the
  *   RefreshTokenStore (OS-encrypted) and send it back as a Cookie header on /api/auth/refresh|logout.
  *   The API rotates it on every refresh and revokes the session if an old one is replayed.
+ * - Binding cookie: proves the access token wasn't copied from another device. Memory only; every sign-in and
+ *   refresh sets it again. Sent with every request.
  * - A 401 triggers one shared refresh and one retry, exactly like the web client.
  */
 export class ApiClient {
   private accessToken: string | null = null;
   private refreshToken: string | null = null;
+  private binding: string | null = null;
   private user: SessionUser | null = null;
   private sessionExpiresAt: string | null = null;
   private refreshing: Promise<boolean> | null = null;
@@ -210,6 +216,7 @@ export class ApiClient {
   private fetchStream(path: string, signal: AbortSignal) {
     const headers: Record<string, string> = { Accept: 'text/event-stream' };
     if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
+    if (this.binding) headers.Cookie = `${BINDING_COOKIE}=${this.binding}`;
     if (this.opts.userAgent) headers['User-Agent'] = this.opts.userAgent;
     return this.fetchImpl(new URL(path, this.opts.baseUrl()).toString(), { method: 'GET', headers, redirect: 'error', signal });
   }
@@ -237,6 +244,7 @@ export class ApiClient {
     this.accessToken = body.accessToken;
     this.user = body.user;
     this.sessionExpiresAt = body.sessionExpiresAt ?? null;
+    this.binding = readCookie(setCookies, BINDING_COOKIE) || null; // null: an older server without binding
     const cookie = readCookie(setCookies, this.cookieName);
     if (cookie) {
       this.refreshToken = cookie;
@@ -260,6 +268,7 @@ export class ApiClient {
     const hadUser = this.user !== null;
     this.accessToken = null;
     this.refreshToken = null;
+    this.binding = null;
     this.user = null;
     this.sessionExpiresAt = null;
     this.loaded = true;
@@ -271,7 +280,8 @@ export class ApiClient {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
-    const cookies = [withRefreshCookie && this.refreshToken ? `${this.cookieName}=${this.refreshToken}` : null, extraCookie ?? null]
+    const cookies = [withRefreshCookie && this.refreshToken ? `${this.cookieName}=${this.refreshToken}` : null,
+      this.binding ? `${BINDING_COOKIE}=${this.binding}` : null, extraCookie ?? null]
       .filter(Boolean);
     if (cookies.length) headers.Cookie = cookies.join('; ');
     if (this.opts.userAgent) headers['User-Agent'] = this.opts.userAgent;

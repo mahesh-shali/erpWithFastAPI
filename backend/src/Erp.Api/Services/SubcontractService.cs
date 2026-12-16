@@ -113,7 +113,7 @@ public sealed class SubcontractChallanService(ErpDbContext db, IStockPosting pos
     : ISubcontractChallanService
 {
     private const string NumberPrefix = "SC";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<SubcontractChallanSummaryDto>> ListAsync(string? status, Guid? purchaseOrderId, string? search,
         int page, int pageSize, CancellationToken ct)

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Erp.Api.Contracts;
+using Erp.Api.Services;
 using FluentAssertions;
 
 namespace Erp.Api.IntegrationTests;
@@ -143,7 +144,7 @@ public class CreditNoteTests(ApiFactory factory)
             store, null, null, [new SalesInvoiceLineRequest(null, item.Id, 1, 500m)])));
         (await Error(await c.PostAsJsonAsync("/api/credit-notes", new UpsertCreditNoteRequest(buyer.Id, "Rate Difference", null, null, "x y z", null,
             [new CreditNoteLineRequest(draft.Lines.Single().Id!.Value, 1, 10m)])), HttpStatusCode.BadRequest)).Should().Contain("only issued");
-        (await Error(await c.PostAsJsonAsync("/api/credit-notes", Req(1, 10m) with { NoteDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2) }),
+        (await Error(await c.PostAsJsonAsync("/api/credit-notes", Req(1, 10m) with { NoteDate = TimeProvider.System.BusinessDate().AddDays(2) }),
             HttpStatusCode.BadRequest)).Should().Contain("future");
 
         // Other organizations see nothing.
