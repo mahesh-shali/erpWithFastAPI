@@ -41,11 +41,14 @@ export function setup() {
     JSON.stringify({ email: 'admin@demo.com', password: 'Admin@123' }),
     { headers: { 'Content-Type': 'application/json' } });
   check(res, { 'login ok': (r) => r.status === 200 });
-  return { token: res.json('accessToken') };
+  // The token works only together with its binding cookie, and VUs don't share setup()'s cookie jar.
+  return { token: res.json('accessToken'), binding: res.cookies.erp_bind[0].value };
 }
 
-export default function ({ token }) {
-  const params = (endpoint) => ({ headers: { Authorization: `Bearer ${token}` }, tags: { endpoint } });
+export default function ({ token, binding }) {
+  const params = (endpoint) => ({
+    headers: { Authorization: `Bearer ${token}` }, cookies: { erp_bind: binding }, tags: { endpoint },
+  });
 
   const stats = http.get(`${BASE}/api/dashboard/stats`, params('stats'));
   expectOk(stats, 'stats');

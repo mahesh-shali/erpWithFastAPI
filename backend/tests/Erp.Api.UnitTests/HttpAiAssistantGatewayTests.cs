@@ -70,6 +70,18 @@ public class HttpAiAssistantGatewayTests
     }
 
     [Fact]
+    public async Task Forwards_the_binding_value_only_when_there_is_one()
+    {
+        var handler = Handler(HttpStatusCode.OK, """{"answer": "ok"}""");
+
+        await Gateway(handler).ChatAsync(new CallerToken("t", "bind-1"), "q", [], null, CancellationToken.None);
+        handler.Request!.Headers.GetValues("x-token-binding").Should().Equal("bind-1");
+
+        await Gateway(handler).ChatAsync("t", "q", [], null, CancellationToken.None);
+        handler.Request!.Headers.Contains("x-token-binding").Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Missing_optional_fields_become_empty()
     {
         var a = await Gateway(Handler(HttpStatusCode.OK, """{"answer": "ok"}"""))

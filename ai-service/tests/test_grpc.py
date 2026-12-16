@@ -194,3 +194,13 @@ async def test_list_providers(grpc_factory):
     assert [(p.name, p.label, p.model) for p in reply.providers] == [("groq", "Groq (cloud)", "m")]
     assert await code_of(stub.ListProviders(pb.ListProvidersRequest(), metadata=(), timeout=10)) \
         == grpc.StatusCode.UNAUTHENTICATED
+
+
+async def test_bound_token_needs_its_own_binding_value(grpc_factory):
+    stub, _, _ = await grpc_factory()
+    bound = meta(make_token(bnd="KLjQZdKLJG5CKJZk48b5ub3SVr0ed8FdqsHlKuoz26E"))
+    assert await code_of(call(stub, metadata=bound)) == grpc.StatusCode.UNAUTHENTICATED
+    wrong = (*bound, ("x-token-binding", "another-browsers-value"))
+    assert await code_of(call(stub, metadata=wrong)) == grpc.StatusCode.UNAUTHENTICATED
+    right = (*bound, ("x-token-binding", "1pkxQZG9IvuBshy29pKJTfC7oNYuhey5Z1xEamj1_Yc"))
+    assert (await call(stub, metadata=right)).answer == "You have 42 customers."

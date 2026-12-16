@@ -157,6 +157,8 @@ public static class PageKeys
     public const string MasterUserRights = "master-user-rights";
     public const string MasterRoleRights = "master-role-rights";
     public const string MasterPages = "master-pages";
+    /// <summary>Everyone's active sessions; Delete = may end them (role hierarchy still applies).</summary>
+    public const string Sessions = "sessions";
     public const string Vendors = "vendors";
     public const string StockPosition = "stock-position";
     public const string StockAddition = "stock-addition";

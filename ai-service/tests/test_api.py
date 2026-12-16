@@ -251,3 +251,21 @@ def test_local_model_errors_map_to_status_codes(client_factory, error, status):
     assert r.status_code == status
     if isinstance(error, openai.APIConnectionError):
         assert "not reachable" in r.json()["detail"]
+
+
+# Same pair in TokenServiceTests.cs: both services must compute the same fingerprint.
+BINDING = "1pkxQZG9IvuBshy29pKJTfC7oNYuhey5Z1xEamj1_Yc"
+FINGERPRINT = "KLjQZdKLJG5CKJZk48b5ub3SVr0ed8FdqsHlKuoz26E"
+
+
+@pytest.mark.parametrize(("headers", "status"), [
+    ({"X-Token-Binding": BINDING}, 200),                  # forwarded by the API
+    ({"Cookie": f"erp_bind={BINDING}"}, 200),             # straight from the browser
+    ({}, 401),                                            # copied token
+    ({"Cookie": "erp_bind=another-browsers-value"}, 401),  # pasted into another user's browser
+    ({"X-Token-Binding": FINGERPRINT}, 401),              # the claim is readable, so it must not be enough
+])
+def test_bound_token_needs_its_own_binding_value(client_factory, headers, status):
+    c, *_ = client_factory()
+    r = c.post("/ai/chat", json={"question": "q"}, headers=auth(make_token(bnd=FINGERPRINT)) | headers)
+    assert r.status_code == status

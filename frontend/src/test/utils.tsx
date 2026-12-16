@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { AuthProvider } from '../auth/AuthContext';
 import { PermissionsProvider } from '../auth/PermissionsContext';
-import { TOKEN_KEY, type MyPagePermission, type UserDto } from '../api/client';
+import { USER_KEY, type MyPagePermission, type UserDto } from '../api/client';
 
 export const demoUser: UserDto = {
   id: 'u1', email: 'admin@demo.com', fullName: 'Demo Admin', role: 'Admin',
@@ -12,8 +12,7 @@ export const demoUser: UserDto = {
 };
 
 export function signIn(user: UserDto = demoUser) {
-  localStorage.setItem(TOKEN_KEY, 'test-token');
-  localStorage.setItem('erp.user', JSON.stringify(user));
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
 export function renderWithProviders(ui: ReactElement, route = '/') {

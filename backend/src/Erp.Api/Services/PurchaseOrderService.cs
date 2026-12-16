@@ -30,7 +30,7 @@ public sealed class PurchaseOrderService(ErpDbContext db, IStockPosting posting,
     : IPurchaseOrderService
 {
     private const string NumberPrefix = "PO";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<PurchaseOrderSummaryDto>> ListAsync(string? status, string? approval, Guid? vendorId, string? search,
         int page, int pageSize, CancellationToken ct)

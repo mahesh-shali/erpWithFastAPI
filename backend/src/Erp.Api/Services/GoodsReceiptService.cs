@@ -34,7 +34,7 @@ public sealed class GoodsReceiptService(ErpDbContext db, IStockPosting posting, 
     : IGoodsReceiptService
 {
     private const string NumberPrefix = "GRN";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<GoodsReceiptSummaryDto>> ListAsync(string? status, Guid? purchaseOrderId, string? search,
         int page, int pageSize, CancellationToken ct, string? inspectionStatus = null)

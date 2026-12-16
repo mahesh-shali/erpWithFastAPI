@@ -12,7 +12,9 @@ namespace Erp.Api.Controllers;
 /// <summary>
 /// Session-based login:
 ///  - login/register create a row in user_sessions and set an HttpOnly refresh cookie (path /api/auth);
-///  - the body carries a short-lived access token (JWT with a "sid" claim) for the Authorization header;
+///  - a short-lived access token (JWT with a "sid" claim) goes into an HttpOnly cookie for browsers, or into the body for
+///    clients that send it in the Authorization header (desktop, scripts), see WebSession;
+///  - the access token works only together with the HttpOnly binding cookie (path /) set at the same time;
 ///  - refresh rotates the cookie and issues a new access token (role re-read from the database);
 ///  - logout / session revocation makes every access token of that session invalid immediately.
 /// </summary>
@@ -117,18 +119,27 @@ public class AuthController(IAuthService auth, ISessionService sessions, IOption
     private ActionResult<AuthResponse> Issue(AuthResult r)
     {
         Response.Cookies.Append(_opt.CookieName, r.RefreshToken, CookieOptions(r.SessionExpiresAt));
+        if (r.Binding is not null)
+            Response.Cookies.Append(TokenBinding.CookieName, r.Binding, CookieOptions(r.SessionExpiresAt, path: "/"));
         Response.Headers.CacheControl = "no-store";
-        return Ok(r.Response);
+        if (!WebSession.IsBrowser(Request)) return Ok(r.Response);
+        Response.Cookies.Append(WebSession.CookieName, r.Response.AccessToken!, CookieOptions(r.SessionExpiresAt, path: "/"));
+        return Ok(r.Response with { AccessToken = null });
     }
 
-    private void ClearCookie() => Response.Cookies.Delete(_opt.CookieName, CookieOptions(null));
+    private void ClearCookie()
+    {
+        Response.Cookies.Delete(_opt.CookieName, CookieOptions(null));
+        Response.Cookies.Delete(TokenBinding.CookieName, CookieOptions(null, path: "/"));
+        Response.Cookies.Delete(WebSession.CookieName, CookieOptions(null, path: "/"));
+    }
 
-    private CookieOptions CookieOptions(DateTime? expires) => new()
+    private CookieOptions CookieOptions(DateTime? expires, string path = "/api/auth") => new()
     {
         HttpOnly = true,                 // not readable by JavaScript (XSS can't steal it)
         Secure = Request.IsHttps,        // HTTPS in production (X-Forwarded-Proto from the proxy)
         SameSite = SameSiteMode.Strict,  // not sent on cross-site requests (CSRF)
-        Path = "/api/auth",              // only sent to the auth endpoints
+        Path = path,                     // default: only sent to the auth endpoints
         Expires = expires,
         IsEssential = true,
     };

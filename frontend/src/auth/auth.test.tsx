@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LoginPage } from '../pages/LoginPage';
 import { demoUser, jsonResponse, renderWithProviders, signIn } from '../test/utils';
 import { PrivateRoute } from './PrivateRoute';
-import { TOKEN_KEY } from '../api/client';
+import { USER_KEY } from '../api/client';
 
 function AppRoutes() {
   return (
@@ -37,9 +37,9 @@ describe('PrivateRoute', () => {
 });
 
 describe('LoginPage', () => {
-  it('logs in, stores token and navigates home', async () => {
+  it('logs in, stores no token and navigates home', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({ accessToken: 'jwt-123', expiresAt: '2030-01-01', user: demoUser }));
+      jsonResponse({ expiresAt: '2030-01-01', user: demoUser }));
     renderWithProviders(<AppRoutes />, '/login');
 
     await userEvent.type(screen.getByLabelText(/email/i), 'admin@demo.com');
@@ -47,7 +47,7 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(localStorage.getItem(TOKEN_KEY)).toBe('jwt-123');
+    expect(JSON.parse(localStorage.getItem(USER_KEY)!)).toEqual(demoUser);
   });
 
   it('shows the password on request and hides it again', async () => {
@@ -77,7 +77,7 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password.'));
-    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(localStorage.getItem(USER_KEY)).toBeNull();
   });
 
   it('asks for the authenticator code when two-factor sign-in is on, then signs in with it', async () => {
@@ -87,7 +87,7 @@ describe('LoginPage', () => {
       bodies.push(body);
       if (!body.code) return jsonResponse({ twoFactorRequired: true });
       return body.code === '123456'
-        ? jsonResponse({ accessToken: 'jwt-2fa', expiresAt: '2030-01-01', user: demoUser })
+        ? jsonResponse({ expiresAt: '2030-01-01', user: demoUser })
         : jsonResponse({ title: 'Invalid verification code.' }, 401);
     });
     renderWithProviders(<AppRoutes />, '/login');
@@ -97,7 +97,7 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
     const code = await screen.findByLabelText(/verification code/i);
-    expect(localStorage.getItem(TOKEN_KEY)).toBeNull(); // no session after the password alone
+    expect(localStorage.getItem(USER_KEY)).toBeNull(); // no session after the password alone
 
     await userEvent.type(code, '000000');
     await userEvent.click(screen.getByRole('button', { name: /verify/i }));
@@ -106,7 +106,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText(/verification code/i), '123456');
     await userEvent.click(screen.getByRole('button', { name: /verify/i }));
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(localStorage.getItem(TOKEN_KEY)).toBe('jwt-2fa');
+    expect(localStorage.getItem(USER_KEY)).not.toBeNull();
     expect(bodies.map((b) => b.code)).toEqual([undefined, '000000', '123456']);
   });
 
@@ -115,7 +115,7 @@ describe('LoginPage', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       const body = JSON.parse(String(init?.body));
       bodies.push(body);
-      return body.code ? jsonResponse({ accessToken: 'jwt', expiresAt: '2030-01-01', user: demoUser }) : jsonResponse({ twoFactorRequired: true });
+      return body.code ? jsonResponse({ expiresAt: '2030-01-01', user: demoUser }) : jsonResponse({ twoFactorRequired: true });
     });
     renderWithProviders(<AppRoutes />, '/login');
     await userEvent.type(screen.getByLabelText(/email/i), 'admin@demo.com');

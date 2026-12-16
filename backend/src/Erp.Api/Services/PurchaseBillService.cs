@@ -29,7 +29,7 @@ public sealed class PurchaseBillService(ErpDbContext db, IStockPosting posting, 
     : IPurchaseBillService
 {
     private const string NumberPrefix = "PB";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<PurchaseBillSummaryDto>> ListAsync(string? status, Guid? vendorId, string? search, int page, int pageSize,
         CancellationToken ct)

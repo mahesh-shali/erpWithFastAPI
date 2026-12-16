@@ -48,6 +48,31 @@ public class TokenServiceTests
     }
 
     [Fact]
+    public void Token_carries_the_fingerprint_of_the_binding_value_but_not_the_value()
+    {
+        var sut = new TokenService(Options.Create(Opts), TimeProvider.System);
+        var value = sut.BindingValue(SessionId);
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(sut.CreateAccessToken(SampleUser(), Roles.User, SessionId).Token);
+
+        var claim = jwt.Claims.Single(c => c.Type == AuthClaims.Binding).Value;
+        jwt.Claims.Should().NotContain(c => c.Value.Contains(value));
+        TokenBinding.Matches(claim, value).Should().BeTrue();
+        TokenBinding.Matches(claim, sut.BindingValue(Guid.NewGuid())).Should().BeFalse(); // another session's cookie
+        TokenBinding.Matches(claim, claim).Should().BeFalse(); // the readable fingerprint doesn't replace the cookie
+        TokenBinding.Matches(claim, null).Should().BeFalse();
+        TokenBinding.Matches(claim, "").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Binding_values_match_the_ai_service()
+    {
+        // Same pair in ai-service/tests/test_api.py: both services must compute the same fingerprint.
+        var value = TokenBinding.ValueFor(Guid.Parse("11111111-1111-1111-1111-111111111111"), Opts.Secret);
+        value.Should().Be("1pkxQZG9IvuBshy29pKJTfC7oNYuhey5Z1xEamj1_Yc");
+        TokenBinding.Fingerprint(value).Should().Be("KLjQZdKLJG5CKJZk48b5ub3SVr0ed8FdqsHlKuoz26E");
+    }
+
+    [Fact]
     public void Token_never_contains_password_hash()
     {
         var u = SampleUser();

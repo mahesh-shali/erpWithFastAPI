@@ -3900,6 +3900,17 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 69,
+                            GroupId = 101,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "sessions",
+                            Name = "Active Sessions",
+                            Route = "/master/sessions",
+                            SortOrder = 40
+                        },
+                        new
+                        {
                             Id = 2,
                             GroupId = 102,
                             IsActive = true,
@@ -5726,6 +5737,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 169,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 69,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 102,
                             CanDelete = true,
                             CanRead = true,
@@ -6542,6 +6565,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 469,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 69,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 402,
                             CanDelete = false,
                             CanRead = true,
@@ -7354,6 +7389,18 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = false,
                             PageId = 8,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 269,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 69,
                             RoleId = 2
                         },
                         new

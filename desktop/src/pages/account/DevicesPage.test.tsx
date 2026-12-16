@@ -2,7 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { calls, renderScreen } from '../../test/utils';
-import { DevicesPage, deviceLabel } from './DevicesPage';
+import { deviceLabel } from '../../components/deviceLabel';
+import { DevicesPage } from './DevicesPage';
 
 const t = '2026-11-19T10:00:00Z';
 const sessions = [

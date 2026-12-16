@@ -56,6 +56,9 @@ Everything the web app has, driven by the user's page rights (`GET /api/me/permi
 5. **Revocation** – a session signed out from another device, or expired, sends the app back to sign-in.
 6. **Logout** – revokes the session on the server and deletes the local token.
 
+From 1.7.0 the main process also keeps the API's token-binding cookie (`erp_bind`, memory only) and sends it with every
+request; without it the API refuses the access token.
+
 The API needed **no changes** for the desktop app: it already reads the refresh token from a cookie, and the
 desktop sends it as a `Cookie` header from the main process. The API records `ERP-Desktop/<version> (<os>)`
 as the session's user agent, which the Devices screen shows.

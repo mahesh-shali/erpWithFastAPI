@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, isTwoFactorChallenge, setUnauthorizedHandler, storeSession, TOKEN_KEY, USER_KEY, type UserDto } from '../api/client';
+import { api, isTwoFactorChallenge, setUnauthorizedHandler, storeSession, USER_KEY, type UserDto } from '../api/client';
 import { forgetDeviceKeys } from '../chat/deviceKeys';
 import { restoreLastPageAfterSignIn } from '../components/lastPage';
 
@@ -22,7 +22,7 @@ const AuthContext = createContext<AuthState | undefined>(undefined);
 function loadUser(): UserDto | null {
   try {
     const raw = localStorage.getItem(USER_KEY);
-    return raw && localStorage.getItem(TOKEN_KEY) ? (JSON.parse(raw) as UserDto) : null;
+    return raw ? (JSON.parse(raw) as UserDto) : null;
   } catch {
     return null;
   }
@@ -32,7 +32,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(loadUser);
 
   const clearLocal = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     void forgetDeviceKeys(); // the unlocked secure-messaging key never outlives the session
     setUser(null);

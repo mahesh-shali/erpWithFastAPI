@@ -79,3 +79,69 @@ test.describe('mobile', () => {
     await expect(nav).not.toBeInViewport(); // drawer closes after navigating
   });
 });
+
+test("the browser holds no token, and a SuperAdmin's session cookie pasted into another browser gives no access", async ({ browser }) => {
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  await login(admin);
+  // Nothing a page script (or a look at Local Storage) could copy:
+  expect(await admin.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage) + document.cookie)).not.toContain('eyJ');
+  const stolen = (await adminContext.cookies()).find((c) => c.name === 'erp_session')!;
+  expect(stolen.httpOnly).toBe(true);
+
+  const staffContext = await browser.newContext(); // the other computer
+  const staff = await staffContext.newPage();
+  await staff.goto('/login');
+  await staff.getByLabel('Email').fill('staff@demo.com');
+  await staff.getByLabel('Password').fill('Staff@1234');
+  await staff.getByRole('button', { name: 'Sign in' }).click();
+  await expect(staff.locator('.user-chip .role')).toHaveText('User');
+
+  await staffContext.addCookies([stolen]);
+  expect(await staff.evaluate(async () => (await fetch('/api/users')).status)).toBe(401);
+
+  // The app renews its own session: still the staff user, and the admin isn't disturbed.
+  await staff.reload();
+  await expect(staff.locator('.user-chip .role')).toHaveText('User');
+  await expect.poll(() => staff.evaluate(async () => { // polled: the chip shows before the renewal has finished
+    const res = await fetch('/api/auth/me');
+    return res.ok ? (await res.json()).role : res.status;
+  })).toBe('User');
+  await admin.reload();
+  await expect(admin.locator('.user-chip .role')).toHaveText('SuperAdmin');
+});
+
+test('an administrator ends a user\'s session and that browser is back at the login page', async ({ page, browser }) => {
+  const staff = await (await browser.newContext()).newPage();
+  await staff.goto('/login');
+  await staff.getByLabel('Email').fill('staff@demo.com');
+  await staff.getByLabel('Password').fill('Staff@1234');
+  await staff.getByRole('button', { name: 'Sign in' }).click();
+  await expect(staff.locator('.user-chip .role')).toHaveText('User');
+
+  await login(page);
+  await page.goto('/master/sessions');
+  await page.getByLabel('Search').fill('staff@demo.com');
+  const rows = page.getByRole('table', { name: 'Active sessions' }).locator('tbody tr');
+  await expect(rows.filter({ hasText: 'admin@demo.com' })).toHaveCount(0);
+  page.on('dialog', (d) => d.accept());
+  await rows.first().getByRole('button', { name: 'Sign out', exact: true }).click(); // latest first
+  await expect(page.getByRole('status')).toContainText('was signed out on that device');
+
+  await staff.reload();
+  await expect(staff).toHaveURL(/\/login$/);
+});
+
+test('two open tabs both stay signed in when the session is renewed at the same moment', async ({ context }) => {
+  const a = await context.newPage();
+  await login(a);
+  const b = await context.newPage();
+  await b.goto('/');
+  await expect(b.locator('.user-chip .role')).toHaveText('SuperAdmin');
+
+  await context.clearCookies({ name: 'erp_session' }); // as if it had expired
+  await Promise.all([a.reload(), b.reload()]);
+  for (const tab of [a, b]) await expect(tab.locator('.user-chip .role')).toHaveText('SuperAdmin');
+  await a.goto('/master/customers');
+  await expect(a.locator('.user-chip .role')).toHaveText('SuperAdmin');
+});

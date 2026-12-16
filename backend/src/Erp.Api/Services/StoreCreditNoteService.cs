@@ -33,7 +33,7 @@ public sealed class StoreCreditNoteService(ErpDbContext db, IStockPosting postin
     : IStoreCreditNoteService
 {
     private const string NumberPrefix = "SCN";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<StoreCreditNoteSummaryDto>> ListAsync(string? status, Guid? goodsReceiptId, string? search,
         int page, int pageSize, CancellationToken ct)

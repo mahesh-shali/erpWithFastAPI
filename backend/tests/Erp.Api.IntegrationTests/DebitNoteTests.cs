@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Erp.Api.Contracts;
+using Erp.Api.Services;
 using Erp.Api.Domain;
 using FluentAssertions;
 
@@ -14,7 +15,7 @@ public class DebitNoteTests(ApiFactory factory)
     private const string Pw = "Passw0rd!";
     private const string Rejection = "Rejection";
     private const string RateDifference = "Rate Difference";
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private static DateOnly Today => TimeProvider.System.BusinessDate();
     private static string Fy => FinancialYear.Label(Today);
 
     private async Task<HttpClient> NewOrg()

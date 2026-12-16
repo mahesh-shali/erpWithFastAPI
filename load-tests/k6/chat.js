@@ -1,6 +1,6 @@
 // AI chat load test. Mostly repeated questions -> exercises the Redis answer cache,
 // plus a small share of unique questions that really hit the LLM on Groq (uses rate limit / tokens!).
-//   k6 run -e BASE_URL=http://localhost -e TOKEN=<jwt> load-tests/k6/chat.js
+//   k6 run -e BASE_URL=http://localhost -e TOKEN=<jwt> -e BINDING=<value of that browser's erp_bind cookie> load-tests/k6/chat.js
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Trend, Rate } from 'k6/metrics';
@@ -35,6 +35,7 @@ export default function () {
 
   const res = http.post(`${BASE}/ai/chat`, JSON.stringify({ question, history: [] }), {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${__ENV.TOKEN}` },
+    cookies: { erp_bind: __ENV.BINDING || '' },
     timeout: '60s',
   });
 

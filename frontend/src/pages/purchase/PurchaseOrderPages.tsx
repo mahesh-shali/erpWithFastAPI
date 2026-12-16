@@ -81,7 +81,7 @@ const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 /** Same maths as PurchaseOrderService.Totals on the server (the saved order shows the server's figures). Purchase bills use it too. */
 export function poTotals(lines: Pick<LineForm, 'quantity' | 'rate' | 'discountPercent' | 'taxRate'>[], charges: { freight: number; pf: number; insurance: number; other: number }) {
   const rows = lines.map((l) => {
-    const gross = r2((Number(l.quantity) || 0) * (Number(l.rate) || 0));
+    const gross = r2((Number(l.quantity) || 0) * r2(Number(l.rate) || 0));
     const amount = r2(gross * (100 - (Number(l.discountPercent) || 0)) / 100);
     const rate = Number(l.taxRate) || 0;
     return { gross, amount, tax: r2(amount * rate / 100), rate };

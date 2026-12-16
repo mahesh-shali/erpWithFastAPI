@@ -29,7 +29,7 @@ public sealed class DeliveryChallanService(ErpDbContext db, IStockPosting postin
     : IDeliveryChallanService
 {
     private const string NumberPrefix = "DC";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<DeliveryChallanSummaryDto>> ListAsync(string? status, Guid? customerPoId, bool toInvoice, string? search,
         int page, int pageSize, CancellationToken ct)

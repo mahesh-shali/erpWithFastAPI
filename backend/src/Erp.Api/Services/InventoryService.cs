@@ -35,7 +35,7 @@ public interface IInventoryService
 public sealed class InventoryService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : IInventoryService
 {
     public const int LowStockLevel = 10;
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     // ---------------------------------------------------------------- UoM
     public async Task<IReadOnlyList<UomDto>> UomsAsync(bool includeInactive, CancellationToken ct) =>
@@ -163,23 +163,29 @@ public sealed class InventoryService(ErpDbContext db, IStockPosting posting, ITe
     public async Task<StockEntryDto> UpdateEntryAsync(Guid id, UpsertStockEntryRequest req, CancellationToken ct)
     {
         await ValidateAsync(req, ct);
-        var e = await db.StockEntries.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct)
-                ?? throw new NotFoundException("Stock entry not found.");
-        if (e.Status != DocStatus.Draft) throw new DomainException($"A {e.Status.ToLowerInvariant()} entry can't be edited.");
-        db.StockEntryLines.RemoveRange(e.Lines);
-        e.Lines = [];
-        Apply(e, req);
-        await db.SaveChangesAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            // Locked, so it can't be submitted between the check and the save (submitting locks the row too).
+            var e = await LockAsync(id, ct);
+            if (e.Status != DocStatus.Draft) throw new DomainException($"A {e.Status.ToLowerInvariant()} entry can't be edited.");
+            db.StockEntryLines.RemoveRange(e.Lines);
+            e.Lines = [];
+            Apply(e, req);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
         return await EntryAsync(id, ct);
     }
 
-    public async Task DeleteEntryAsync(Guid id, CancellationToken ct)
-    {
-        var e = await db.StockEntries.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Stock entry not found.");
-        if (e.Status != DocStatus.Draft) throw new DomainException("Only drafts can be deleted; cancel a submitted entry instead.");
-        db.StockEntries.Remove(e);
-        await db.SaveChangesAsync(ct);
-    }
+    public async Task DeleteEntryAsync(Guid id, CancellationToken ct) =>
+        await db.InTransactionAsync(async () =>
+        {
+            var e = await LockAsync(id, ct);
+            if (e.Status != DocStatus.Draft) throw new DomainException("Only drafts can be deleted; cancel a submitted entry instead.");
+            db.StockEntries.Remove(e);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
 
     public async Task<StockEntryDto> SubmitEntryAsync(Guid id, CancellationToken ct)
     {

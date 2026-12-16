@@ -1,8 +1,9 @@
 using Erp.Api.Contracts;
 using Erp.Api.Domain;
+using Erp.Api.Infrastructure;
 using Erp.Api.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Net.Http.Headers;
 
 namespace Erp.Api.Controllers;
 
@@ -18,7 +19,7 @@ public class AiController(IAiAssistantGateway ai) : ControllerBase
     [HttpPost("chat"), RequirePage(PageKeys.AiChat)]
     public async Task<ActionResult<AiChatResponseDto>> Chat(AiChatRequestDto req, CancellationToken ct)
     {
-        if (BearerToken() is not { } token) return Unauthorized();
+        if (await CallerAsync() is not { } token) return Unauthorized();
         try
         {
             var history = (req.History ?? []).Select(t => new AiChatTurn(t.Role, t.Content)).ToList();
@@ -36,7 +37,7 @@ public class AiController(IAiAssistantGateway ai) : ControllerBase
     [HttpGet("providers"), RequirePage(PageKeys.AiChat)]
     public async Task<ActionResult<AiProvidersDto>> Providers(CancellationToken ct)
     {
-        if (BearerToken() is not { } token) return Unauthorized();
+        if (await CallerAsync() is not { } token) return Unauthorized();
         try
         {
             return await ai.ListProvidersAsync(token, ct);
@@ -47,10 +48,10 @@ public class AiController(IAiAssistantGateway ai) : ControllerBase
         }
     }
 
-    /// <summary>Authentication already validated this bearer token (signature + active session).</summary>
-    private string? BearerToken()
-    {
-        var header = Request.Headers[HeaderNames.Authorization].ToString();
-        return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : null;
-    }
+    /// <summary>Authentication already validated this token (signature, binding cookie, active session).</summary>
+    private async Task<CallerToken?> CallerAsync() =>
+        await HttpContext.GetTokenAsync("access_token") is { Length: > 0 } token // from the header or the session cookie
+            ? new CallerToken(token,
+                User.HasClaim(c => c.Type == AuthClaims.Binding) ? Request.Cookies[TokenBinding.CookieName] : null)
+            : null;
 }

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Erp.Api.Contracts;
+using Erp.Api.Services;
 using FluentAssertions;
 
 namespace Erp.Api.IntegrationTests;
@@ -338,7 +339,7 @@ public class SalesFlowTests(ApiFactory factory)
 
         // 1) Customer P.O.: 10 × 500 + 18% GST
         var draft = await Ok<CustomerPoDto>(await c.PostAsJsonAsync("/api/customer-pos",
-            new UpsertCustomerPoRequest(cust.Id, "ACME/77", null, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(10), "urgent",
+            new UpsertCustomerPoRequest(cust.Id, "ACME/77", null, TimeProvider.System.BusinessDate().AddDays(10), "urgent",
                 [new CustomerPoLineRequest(fg.Id, 10, 500m)])));
         draft.Should().BeEquivalentTo(new { Status = "Draft", SubTotal = 5000m, TaxTotal = 900m, GrandTotal = 5900m });
         draft.Number.Should().MatchRegex(@"^CPO-\d{5}$");

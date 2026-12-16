@@ -27,7 +27,7 @@ public sealed class ProformaInvoiceService(ErpDbContext db, IStockPosting postin
     : IProformaInvoiceService
 {
     private const string NumberPrefix = "PI";
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<ProformaInvoiceSummaryDto>> ListAsync(string? status, Guid? customerPoId, string? search, int page,
         int pageSize, CancellationToken ct)

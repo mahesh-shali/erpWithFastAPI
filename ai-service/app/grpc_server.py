@@ -12,7 +12,7 @@ import grpc
 from fastapi import HTTPException
 from pydantic import TypeAdapter, ValidationError
 
-from .auth import Principal, decode_token
+from .auth import BINDING_HEADER, Principal, decode_token
 from .chat_flow import ChatError, answer
 from .config import get_settings
 from .grpc_gen import ai_assistant_pb2 as pb
@@ -42,6 +42,10 @@ def _bearer(context: grpc.aio.ServicerContext) -> str | None:
     return None
 
 
+def _binding(context: grpc.aio.ServicerContext) -> str | None:
+    return next((v for k, v in context.invocation_metadata() or () if k == BINDING_HEADER and isinstance(v, str)), None)
+
+
 class AiAssistantService(pb_grpc.AiAssistantServicer):
     def __init__(self, state: Any):
         self._state = state  # app.state: llm, cache, limiter, access, optional executor
@@ -52,7 +56,7 @@ class AiAssistantService(pb_grpc.AiAssistantServicer):
         if token is None:
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Missing bearer token")
         try:
-            return decode_token(token, get_settings())
+            return decode_token(token, get_settings(), _binding(context))
         except HTTPException as e:
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, str(e.detail))
 

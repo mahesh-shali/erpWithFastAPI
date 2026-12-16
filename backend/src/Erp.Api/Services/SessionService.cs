@@ -22,6 +22,7 @@ public interface ISessionService
     Task<Guid?> FindActiveSessionIdAsync(string refreshToken, CancellationToken ct);
     Task<bool> RevokeAsync(Guid sessionId, Guid? userId, string reason, CancellationToken ct);
     Task<int> RevokeAllForUserAsync(Guid userId, string reason, CancellationToken ct, Guid? exceptSessionId = null);
+    Task RevokeManyAsync(IReadOnlyCollection<Guid> sessionIds, string reason, CancellationToken ct);
     Task<bool> IsActiveAsync(Guid sessionId, CancellationToken ct);
     Task<IReadOnlyList<UserSession>> ListActiveAsync(Guid userId, CancellationToken ct);
 }
@@ -122,15 +123,20 @@ public sealed class SessionService(
 
     public async Task<int> RevokeAllForUserAsync(Guid userId, string reason, CancellationToken ct, Guid? exceptSessionId = null)
     {
-        var now = Now;
         var ids = await db.UserSessions
             .Where(s => s.UserId == userId && s.RevokedAt == null && s.Id != exceptSessionId)
             .Select(s => s.Id).ToListAsync(ct);
-        if (ids.Count == 0) return 0;
-        await db.UserSessions.Where(s => ids.Contains(s.Id))
-            .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, reason), ct);
-        foreach (var id in ids) await MarkInactiveAsync(id, ct);
+        await RevokeManyAsync(ids, reason, ct);
         return ids.Count;
+    }
+
+    public async Task RevokeManyAsync(IReadOnlyCollection<Guid> sessionIds, string reason, CancellationToken ct)
+    {
+        if (sessionIds.Count == 0) return;
+        var now = Now;
+        await db.UserSessions.Where(s => sessionIds.Contains(s.Id) && s.RevokedAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, reason), ct);
+        await Task.WhenAll(sessionIds.Select(id => MarkInactiveAsync(id, ct)));
     }
 
     /// <summary>

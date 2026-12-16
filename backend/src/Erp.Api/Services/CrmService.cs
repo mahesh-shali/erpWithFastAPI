@@ -23,7 +23,7 @@ public interface ILeadService
 /// </summary>
 public sealed class LeadService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : ILeadService
 {
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<LeadSummaryDto>> ListAsync(string? status, bool followUpDue, string? search, int page, int pageSize,
         CancellationToken ct)
@@ -191,7 +191,7 @@ public interface IEnquiryService
 /// </summary>
 public sealed class EnquiryService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : IEnquiryService
 {
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<EnquirySummaryDto>> ListAsync(string? status, string? feasibility, Guid? customerId, string? search,
         int page, int pageSize, CancellationToken ct)

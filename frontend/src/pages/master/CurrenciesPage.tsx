@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type Currency, type CurrencyRate } from '../../api/client';
 import { usePermissions } from '../../auth/PermissionsContext';
-import { errorText, fmtDate } from '../inventory/format';
+import { errorText, fmtDate, today } from '../inventory/format';
 
 const PAGE = 'currencies';
-const today = () => new Date().toISOString().slice(0, 10);
 
 /**
  * Master › General › Currencies ("Currency" and "Currency Today"): the foreign currencies export invoices are billed in, and

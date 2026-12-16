@@ -19,24 +19,25 @@ public class AiChatTests(ApiFactory factory)
     private sealed class FakeGateway : IAiAssistantGateway
     {
         public string? Token;
+        public string? Binding;
         public string? Question;
         public IReadOnlyList<AiChatTurn>? History;
         public string? Provider = "(not called)";
         public AiServiceException? Fail;
 
         public Task<AiChatAnswer> ChatAsync(
-            string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
+            CallerToken caller, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
         {
-            (Token, Question, History, Provider) = (accessToken, question, history, provider);
+            (Token, Binding, Question, History, Provider) = (caller.AccessToken, caller.Binding, question, history, provider);
             if (Fail is not null) throw Fail;
             using var rows = JsonDocument.Parse("""[[42, "2026-01-02", 12.5]]""");
             return Task.FromResult(new AiChatAnswer("You have 42 customers.", ["SELECT 1"], ["n", "day", "x"],
                 rows.RootElement.Clone(), false, 31, provider ?? "groq", provider == "local" ? "qwen2.5:7b" : "openai/gpt-oss-120b"));
         }
 
-        public Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct)
+        public Task<AiProvidersDto> ListProvidersAsync(CallerToken caller, CancellationToken ct)
         {
-            Token = accessToken;
+            (Token, Binding) = (caller.AccessToken, caller.Binding);
             if (Fail is not null) throw Fail;
             return Task.FromResult(new AiProvidersDto("groq", [
                 new AiProviderDto("groq", "Groq (cloud)", "openai/gpt-oss-120b"),
@@ -54,7 +55,7 @@ public class AiChatTests(ApiFactory factory)
         res.EnsureSuccessStatusCode();
         var auth = (await res.Content.ReadFromJsonAsync<AuthResponse>())!;
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
-        return (c, auth.AccessToken, ai);
+        return (c, auth.AccessToken!, ai);
     }
 
     [Fact]
@@ -167,11 +168,13 @@ public class AiChatTests(ApiFactory factory)
     {
         public Uri? Url;
         public string? Authorization;
+        public string? Binding;
         public string? Body;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             (Url, Authorization) = (request.RequestUri, request.Headers.Authorization?.ToString());
+            Binding = request.Headers.TryGetValues("x-token-binding", out var b) ? b.Single() : null;
             Body = await request.Content!.ReadAsStringAsync(ct);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -180,6 +183,22 @@ public class AiChatTests(ApiFactory factory)
                     System.Text.Encoding.UTF8, "application/json"),
             };
         }
+    }
+
+    [Fact]
+    public async Task The_web_apps_session_cookie_is_forwarded_as_the_callers_token()
+    {
+        var (c, _, ai) = await Owner();
+        c.DefaultRequestHeaders.Authorization = null;
+        c.DefaultRequestHeaders.Add("X-ERP-Client", "web");
+        var refresh = await c.PostAsync("/api/auth/refresh", null);
+        string Cookie(string name) => refresh.Headers.GetValues("Set-Cookie").Single(v => v.StartsWith(name + "="))
+            .Split(';')[0][(name.Length + 1)..];
+
+        (await c.PostAsJsonAsync("/api/ai/chat", new { question = "q" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        ai.Token.Should().Be(Cookie("erp_session"));
+        ai.Binding.Should().Be(Cookie("erp_bind"));
     }
 
     [Fact]
@@ -195,7 +214,7 @@ public class AiChatTests(ApiFactory factory)
         var reg = await c.PostAsJsonAsync("/api/auth/register",
             new RegisterRequest("AI Http " + Guid.NewGuid().ToString("N")[..6], $"owner{Guid.NewGuid():N}@x.com", Pw, "Owner"));
         reg.EnsureSuccessStatusCode();
-        var token = (await reg.Content.ReadFromJsonAsync<AuthResponse>())!.AccessToken;
+        var token = (await reg.Content.ReadFromJsonAsync<AuthResponse>())!.AccessToken!;
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var res = await c.PostAsJsonAsync("/api/ai/chat", new { question = "Top city?" });
@@ -203,6 +222,7 @@ public class AiChatTests(ApiFactory factory)
         res.StatusCode.Should().Be(HttpStatusCode.OK, await res.Content.ReadAsStringAsync());
         stub.Url.Should().Be(new Uri("https://ai.example.test/ai/chat"));
         stub.Authorization.Should().Be($"Bearer {token}");
+        reg.Headers.GetValues("Set-Cookie").Should().Contain(h => h.StartsWith($"erp_bind={stub.Binding};"));
         JsonDocument.Parse(stub.Body!).RootElement.GetProperty("question").GetString().Should().Be("Top city?");
         var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
         body.GetProperty("answer").GetString().Should().Be("Pune has the most.");

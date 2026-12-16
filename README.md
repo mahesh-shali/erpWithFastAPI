@@ -449,18 +449,38 @@ Every sign-in creates a row in **`user_sessions`** (one per device):
 
 ```
 login ──▶ user_sessions row ──▶ Set-Cookie: erp_refresh=<random>  (HttpOnly, SameSite=Strict, Path=/api/auth, Secure on HTTPS)
-      └─▶ body: { accessToken (JWT, 15 min, contains "sid"), user, sessionId, sessionExpiresAt }
+      ├─▶ Set-Cookie: erp_bind=<secret>      (HttpOnly, SameSite=Strict, Path=/, Secure on HTTPS)
+      ├─▶ access token (JWT, 15 min, contains "sid" and "bnd" = SHA-256 of erp_bind)
+      │     web app:          Set-Cookie: erp_session=<JWT>  (HttpOnly, SameSite=Strict, Path=/, Secure on HTTPS)
+      │     desktop, scripts: "accessToken" in the body, sent back as Authorization: Bearer
+      └─▶ body: { user, sessionId, sessionExpiresAt }
 
-every API call:  JWT signature + expiry  AND  session "sid" still active (cached 30 s in Redis)
+every API call:  JWT signature + expiry  AND  erp_bind cookie matches "bnd"  AND  session "sid" still active (cached 30 s in Redis)
 AI service:      same JWT check          AND  session_is_active(sid, user) (cached 30 s in Redis)
-access token expires ──▶ frontend gets 401 ──▶ POST /api/auth/refresh (cookie) ──▶ new JWT + rotated cookie ──▶ retry
+access token expires ──▶ client gets 401 ──▶ POST /api/auth/refresh (cookie) ──▶ new JWT + rotated cookie ──▶ retry
 logout / revoke ──▶ revoked_at set ──▶ every token of that session is rejected immediately
 ```
 
 Properties:
 
 - **The refresh token can't be stolen by XSS.** It lives only in an HttpOnly cookie that is sent only
-  to `/api/auth/*`. The access token in `localStorage` is short-lived and dies when its session is revoked.
+  to `/api/auth/*`. The access token is short-lived and dies when its session is revoked.
+- **The web app holds no token.** Page scripts can't read the session cookie, and Local Storage only has the name and role to
+  show (`erp.user`); editing it changes the picture, not the rights. Requests that change data also need the header
+  `X-ERP-Client: web`, which another site can't send (CSRF, on top of `SameSite=Strict`).
+- **A copied access token is useless elsewhere.** The token works only together with the `erp_bind` cookie of the browser
+  that signed in. Pasting a SuperAdmin's session cookie into another user's browser, or a token into Postman or curl gives 401 (API and AI service),
+  and the web app then falls back to that browser's own user. Refusals are logged as warnings (`Erp.Api.TokenBinding`).
+  To call the API by hand, send both: `curl -H "Authorization: Bearer <token>" -H "Cookie: erp_bind=<value>"`.
+  Desktop apps older than 1.7.0 can't send the cookie and still get unbound tokens, so update them.
+  Limit: someone who copies *all cookies* from an unlocked computer still gets in; lock screens, and use *Sign out other
+  devices* after such an incident.
+- **Tabs renew together.** One tab renews the session and the others wait for it (Web Locks, HTTPS or localhost).
+- **After an incident: Master › Active Sessions.** Lists everyone signed in (device, IP address, last active). *Sign out* ends one
+  session, *Sign out everywhere* all of a user's, *Sign out everyone* all except yours; the last two also forget remembered 2FA
+  devices. Every API request checks the session on the server, so the next click of that person fails (the AI service may take up
+  to 30 s). Then set a new password (Settings › Users), otherwise whoever knows it can sign in again. Admins can end sessions of
+  roles below theirs, a SuperAdmin everyone's. Ended sessions keep the reason `revoked_by_admin`; who did it is in the API log.
 - **Rotation with reuse detection.** Every refresh issues a new refresh token. If a rotated-out token is
   replayed more than 30 s later, it is treated as stolen and the whole session is revoked. Concurrent
   refreshes are race-safe: a conditional `UPDATE ... WHERE refresh_token_hash = @old` means only one wins.
@@ -489,6 +509,10 @@ Properties:
 | `GET /api/auth/me` | token | Current user from the token |
 | `GET /api/auth/sessions` | token | Your active sessions (`current: true` marks this one) |
 | `DELETE /api/auth/sessions/{id}` | token | Sign out one of your devices |
+| `GET /api/sessions?search=&page=` | `sessions` read | Everyone's active sessions in the organization |
+| `DELETE /api/sessions/{id}` | `sessions` delete | End someone's session |
+| `POST /api/sessions/revoke-user/{userId}` | `sessions` delete | End all sessions of a user |
+| `POST /api/sessions/revoke-everyone` | `sessions` delete | End all sessions except yours (within the role hierarchy) |
 | `POST /api/auth/logout-others` | token | Sign out everywhere except here |
 | `GET /api/roles` | token | Roles from the database |
 | `GET /api/users` | Admin | Users in your organization |

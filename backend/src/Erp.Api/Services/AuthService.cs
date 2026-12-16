@@ -1,12 +1,16 @@
 using Erp.Api.Contracts;
 using Erp.Api.Data;
 using Erp.Api.Domain;
+using Erp.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp.Api.Services;
 
-/// <summary>Response body plus the refresh token, which the controller puts in an HttpOnly cookie.</summary>
-public record AuthResult(AuthResponse Response, string RefreshToken, DateTime SessionExpiresAt);
+/// <summary>
+/// Response body plus the values the controller puts in HttpOnly cookies: the refresh token and the token binding
+/// (null = the token is unbound, for desktop apps too old to send it back; see <see cref="TokenBinding"/>).
+/// </summary>
+public record AuthResult(AuthResponse Response, string RefreshToken, DateTime SessionExpiresAt, string? Binding);
 
 public enum LoginStatus { Success, InvalidCredentials, TwoFactorRequired, InvalidTwoFactorCode }
 
@@ -89,9 +93,7 @@ public sealed class AuthService(ErpDbContext db, IPasswordHasher hasher, ITokenS
         var r = await sessions.RefreshAsync(refreshToken, client, ct);
         if (r is null) return null;
         // Role is re-read from the database on every refresh, so role changes reach the token.
-        var (token, exp) = tokens.CreateAccessToken(r.User, r.User.Role!.Name, r.Session.Id);
-        var response = new AuthResponse(token, exp, ToDto(r.User, r.User.Role!.Name), r.Session.Id, r.Session.ExpiresAt);
-        return new AuthResult(response, r.RefreshToken, r.Session.ExpiresAt);
+        return Issue(r.User, r.User.Role!.Name, r.Session, r.RefreshToken, client);
     }
 
     public async Task LogoutAsync(Guid? sessionId, string? refreshToken, CancellationToken ct)
@@ -105,9 +107,15 @@ public sealed class AuthService(ErpDbContext db, IPasswordHasher hasher, ITokenS
     private async Task<AuthResult> StartSessionAsync(User user, string role, ClientInfo client, CancellationToken ct)
     {
         var (session, refresh) = await sessions.CreateAsync(user, client, ct);
-        var (token, exp) = tokens.CreateAccessToken(user, role, session.Id);
+        return Issue(user, role, session, refresh, client);
+    }
+
+    private AuthResult Issue(User user, string role, UserSession session, string refreshToken, ClientInfo client)
+    {
+        var bound = TokenBinding.CanBind(client.UserAgent);
+        var (token, exp) = tokens.CreateAccessToken(user, role, session.Id, bound);
         return new AuthResult(new AuthResponse(token, exp, ToDto(user, role), session.Id, session.ExpiresAt),
-            refresh, session.ExpiresAt);
+            refreshToken, session.ExpiresAt, bound ? tokens.BindingValue(session.Id) : null);
     }
 
     public static UserDto ToDto(User u, string role) => new(u.Id, u.Email, u.FullName, role, u.OrganizationId);

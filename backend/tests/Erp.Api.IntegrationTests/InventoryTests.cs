@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Erp.Api.Contracts;
+using Erp.Api.Services;
 using FluentAssertions;
 
 namespace Erp.Api.IntegrationTests;
@@ -240,7 +241,7 @@ public class InventoryTests(ApiFactory factory)
         var c = await NewOrg();
         var main = await MainStore(c);
         var p = await Product(c, "FD-1");
-        (await c.PostAsJsonAsync("/api/stock-entries", new UpsertStockEntryRequest("Receipt", DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2),
+        (await c.PostAsJsonAsync("/api/stock-entries", new UpsertStockEntryRequest("Receipt", TimeProvider.System.BusinessDate().AddDays(2),
             null, main.Id, null, [new StockEntryLineRequest(p.Id, 1, 1m)]))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await c.PostAsJsonAsync("/api/stock-entries", new UpsertStockEntryRequest("Receipt", null, null, main.Id, null,
             [new StockEntryLineRequest(p.Id, 1, 1m), new StockEntryLineRequest(p.Id, 2, 1m)]))).StatusCode.Should().Be(HttpStatusCode.BadRequest);

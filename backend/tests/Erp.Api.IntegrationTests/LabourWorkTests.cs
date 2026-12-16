@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Erp.Api.Contracts;
+using Erp.Api.Services;
 using FluentAssertions;
 
 namespace Erp.Api.IntegrationTests;
@@ -137,7 +138,7 @@ public class LabourWorkTests(ApiFactory factory)
         (await Error(await c.PutAsJsonAsync($"/api/labour-work-orders/{order.Id}", new UpsertLabourWorkOrderRequest(customer.Id, null, "X", null, null,
             null, null, [new LabourWorkOrderLineRequest(casting.Id, "Drilling", 2, 10m, 18m, null)])), HttpStatusCode.BadRequest)).Should().Contain("draft");
         (await Error(await c.PostAsJsonAsync("/api/labour-work-orders", new UpsertLabourWorkOrderRequest(customer.Id,
-            DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1), "X", null, null, null, null,
+            TimeProvider.System.BusinessDate().AddDays(1), "X", null, null, null, null,
             [new LabourWorkOrderLineRequest(casting.Id, "Drilling", 2, 10m, 18m, null)])), HttpStatusCode.BadRequest)).Should().Contain("future");
 
         var dc = await Ok<LabourChallanDto>(await c.PostAsJsonAsync("/api/labour-challans", new UpsertLabourChallanRequest(order.Id, null, null, null,

@@ -24,7 +24,7 @@ public interface IWorkOrderService
 /// </summary>
 public sealed class WorkOrderService(ErpDbContext db, IStockPosting posting, ITenantContext tenant, TimeProvider clock) : IWorkOrderService
 {
-    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    private DateOnly Today => clock.BusinessDate();
 
     public async Task<PagedResult<WorkOrderSummaryDto>> ListAsync(string? status, Guid? customerPoId, string? search,
         int page, int pageSize, CancellationToken ct)
@@ -78,23 +78,30 @@ public sealed class WorkOrderService(ErpDbContext db, IStockPosting posting, ITe
     public async Task<WorkOrderDto> UpdateAsync(Guid id, UpsertWorkOrderRequest req, CancellationToken ct)
     {
         var (productId, poId) = await ValidateAsync(req, ct);
-        var w = await db.WorkOrders.Include(x => x.Materials).FirstOrDefaultAsync(x => x.Id == id, ct)
-                ?? throw new NotFoundException("Work order not found.");
-        if (w.Status != DocStatus.Draft) throw new DomainException($"A {w.Status.ToLowerInvariant()} work order can't be edited.");
-        db.WorkOrderMaterials.RemoveRange(w.Materials);
-        w.Materials = [];
-        Apply(w, req, productId, poId);
-        await db.SaveChangesAsync(ct);
+        await db.InTransactionAsync(async () =>
+        {
+            // Locked, so it can't be submitted between the check and the save (submitting locks the row too).
+            var w = await db.LockAsync<WorkOrder>("work_orders", id, "Work order not found.", ct);
+            if (w.Status != DocStatus.Draft) throw new DomainException($"A {w.Status.ToLowerInvariant()} work order can't be edited.");
+            await db.Entry(w).Collection(x => x.Materials).LoadAsync(ct);
+            db.WorkOrderMaterials.RemoveRange(w.Materials);
+            w.Materials = [];
+            Apply(w, req, productId, poId);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
         return await GetAsync(id, ct);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct)
-    {
-        var w = await db.WorkOrders.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Work order not found.");
-        if (w.Status != DocStatus.Draft) throw new DomainException("Only drafts can be deleted; cancel a submitted work order instead.");
-        db.WorkOrders.Remove(w);
-        await db.SaveChangesAsync(ct);
-    }
+    public async Task DeleteAsync(Guid id, CancellationToken ct) =>
+        await db.InTransactionAsync(async () =>
+        {
+            var w = await db.LockAsync<WorkOrder>("work_orders", id, "Work order not found.", ct);
+            if (w.Status != DocStatus.Draft) throw new DomainException("Only drafts can be deleted; cancel a submitted work order instead.");
+            db.WorkOrders.Remove(w);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
 
     public async Task<WorkOrderDto> SubmitAsync(Guid id, CancellationToken ct)
     {

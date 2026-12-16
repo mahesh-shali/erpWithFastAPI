@@ -30,6 +30,7 @@ import { LoginPage } from './pages/LoginPage';
 import { MessagesPage } from './pages/MessagesPage';
 import { RoleRightsPage } from './pages/master/RoleRightsPage';
 import { UserRightsPage } from './pages/master/UserRightsPage';
+import { SessionsPage } from './pages/master/SessionsPage';
 import { UsersPage } from './pages/master/UsersPage';
 import { ChecklistsPage } from './pages/master/ChecklistsPage';
 import { CurrenciesPage } from './pages/master/CurrenciesPage';
@@ -98,6 +99,7 @@ export default function App() {
         <Route path="account/devices" element={<DevicesPage />} />
         <Route path="master/users" element={<RequirePage page="master-users"><UsersPage /></RequirePage>} />
         <Route path="master/user-rights" element={<RequirePage page="master-user-rights"><UserRightsPage /></RequirePage>} />
+        <Route path="master/sessions" element={<RequirePage page="sessions"><SessionsPage /></RequirePage>} />
         <Route path="master/role-rights" element={<RequirePage page="master-role-rights"><RoleRightsPage /></RequirePage>} />
         <Route path="master/customers" element={<RequirePage page="customers"><CustomersPage /></RequirePage>} />
         <Route path="master/vendors" element={<RequirePage page="vendors"><VendorsPage /></RequirePage>} />

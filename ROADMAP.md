@@ -103,6 +103,27 @@ Status: ✅ done · 🟡 partly done · ⬜ not started · ⏸ deliberately defe
 
 ## Where we left off
 
+**2026-12-16 (session 14)**: **Active Sessions** (Master › Users › Active Sessions, page 69, migration `AddActiveSessionsPage`): end one
+session, all of a user's, or everyone's; open chat streams of an ended session close too. **Next** is unchanged (session 10).
+
+**2026-12-16 (session 13)**: **Web app on session cookies**: no token in `localStorage` any more (README § Sessions, CLAUDE.md › Web
+session). Two tabs renewing at the same moment no longer sign each other out. No migration, no new setting. **Deploy the API before
+(or with) the static site**: the new web app can't sign in against the old API. Tabs open during the deploy need one reload.
+**Next** is unchanged (session 10).
+
+**2026-12-16 (session 12)**: **Token binding**: a token copied out of one browser (e.g. a SuperAdmin's, pasted into a Manager's)
+used to open that user's portal; now API and AI service answer 401 (README § Authentication, CLAUDE.md › Auth). No migration, no new
+setting. Desktop is now 1.7.0 in `package.json`, **not released yet**: older desktop apps keep working with unbound tokens until
+they update; once nobody uses them, drop `TokenBinding.CanBind`. **Not covered:** someone who copies the *cookies* as well from an
+unlocked computer. **Next** is unchanged (session 10).
+
+**2026-12-16 (session 11)**: **Bug review**, no new features and no migration. Fixed, each with a test: cancelling an order never
+gave its stock back; saving an item from an old (or cached) list undid stock moved since; work orders, sales invoices and stock
+entries could be edited or deleted while being submitted; "today" was the UTC date (before 05:30 IST today's date was refused);
+line amounts used the unrounded rate; a reversal could log more value than the store held; deleting an item on a labour work
+order gave a 500. **Not done:** stock lost to orders cancelled *before* this fix isn't corrected automatically. **Next** is
+unchanged (session 10).
+
 **2026-12-10 (session 10)**: **Phase 3, first five masters** done and tested (backend unit 163, integration 209, web vitest
 390, desktop 480, Playwright `screens.spec.ts` + `sales.spec.ts` 36/36; manual checks, README, CLAUDE.md).
 - **Categories** and **HSN / SAC codes** (Master › Inventory, pages 65 / 66, migration `AddCategoriesAndHsnCodes` with a

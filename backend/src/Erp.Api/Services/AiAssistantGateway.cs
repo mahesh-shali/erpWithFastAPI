@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Erp.Api.Contracts;
 using Erp.Api.Grpc.Ai;
+using Erp.Api.Infrastructure;
 using Grpc.Core;
 using Microsoft.Extensions.Options;
 
@@ -36,19 +37,25 @@ public sealed class AiServiceException(int status, string message) : Exception(m
     public int Status { get; } = status;
 }
 
+/// <summary>The caller's JWT plus its binding cookie value: the AI service refuses a bound token without it.</summary>
+public readonly record struct CallerToken(string AccessToken, string? Binding = null)
+{
+    public static implicit operator CallerToken(string accessToken) => new(accessToken);
+}
+
 /// <summary>
 /// Call to the AI service: internal gRPC (erp.ai.v1.AiAssistant, see Protos/ai_assistant.proto) or its REST
 /// /ai/chat, chosen by AiService:Transport. Both end in the AI service's chat_flow.answer().
 /// </summary>
 public interface IAiAssistantGateway
 {
-    /// <param name="accessToken">The caller's own JWT: the AI service re-checks session, rights and tenant from it.</param>
+    /// <param name="caller">The caller's own JWT and binding: the AI service re-checks session, rights and tenant from it.</param>
     /// <param name="provider">The LLM to answer with ("groq", "local"); null = the AI service's default.</param>
     Task<AiChatAnswer> ChatAsync(
-        string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct);
+        CallerToken caller, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct);
 
     /// <summary>The LLM providers the AI service is configured with.</summary>
-    Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct);
+    Task<AiProvidersDto> ListProvidersAsync(CallerToken caller, CancellationToken ct);
 }
 
 public sealed class GrpcAiAssistantGateway(
@@ -56,11 +63,11 @@ public sealed class GrpcAiAssistantGateway(
     : IAiAssistantGateway
 {
     public async Task<AiChatAnswer> ChatAsync(
-        string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
+        CallerToken caller, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
     {
         var request = new ChatRequest { Question = question, Provider = provider ?? "" };
         request.History.AddRange(history.Select(t => new HistoryTurn { Role = t.Role, Content = t.Content }));
-        var headers = new Metadata { { "authorization", $"Bearer {accessToken}" } };
+        var headers = Headers(caller);
         var deadline = DateTime.UtcNow.AddSeconds(options.Value.TimeoutSeconds);
 
         var reply = await CallAsync(() => client.ChatAsync(request, headers, deadline, ct).ResponseAsync, ct);
@@ -70,14 +77,21 @@ public sealed class GrpcAiAssistantGateway(
             reply.Cached, reply.LatencyMs, reply.Provider, reply.Model);
     }
 
-    public async Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct)
+    public async Task<AiProvidersDto> ListProvidersAsync(CallerToken caller, CancellationToken ct)
     {
-        var headers = new Metadata { { "authorization", $"Bearer {accessToken}" } };
+        var headers = Headers(caller);
         var deadline = DateTime.UtcNow.AddSeconds(Math.Min(options.Value.TimeoutSeconds, 15));
         var reply = await CallAsync(
             () => client.ListProvidersAsync(new ListProvidersRequest(), headers, deadline, ct).ResponseAsync, ct);
         return new AiProvidersDto(string.IsNullOrEmpty(reply.DefaultProvider) ? null : reply.DefaultProvider,
             reply.Providers.Select(p => new AiProviderDto(p.Name, p.Label, p.Model)).ToList());
+    }
+
+    private static Metadata Headers(CallerToken caller)
+    {
+        var headers = new Metadata { { "authorization", $"Bearer {caller.AccessToken}" } };
+        if (!string.IsNullOrEmpty(caller.Binding)) headers.Add(TokenBinding.ForwardHeader, caller.Binding);
+        return headers;
     }
 
     private async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken ct)
@@ -136,11 +150,11 @@ public sealed class HttpAiAssistantGateway(
     private sealed record ProvidersReply(string? Default, List<AiProviderDto>? Providers);
 
     public Task<AiChatAnswer> ChatAsync(
-        string accessToken, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
+        CallerToken caller, string question, IReadOnlyList<AiChatTurn> history, string? provider, CancellationToken ct)
     {
         var content = JsonContent.Create(
             new Request(question, history.Select(t => new Turn(t.Role, t.Content)).ToList(), provider), options: Json);
-        return SendAsync<Reply, AiChatAnswer>(HttpMethod.Post, "ai/chat", content, accessToken, options.Value.TimeoutSeconds,
+        return SendAsync<Reply, AiChatAnswer>(HttpMethod.Post, "ai/chat", content, caller, options.Value.TimeoutSeconds,
             reply =>
             {
                 var rows = reply.Rows.ValueKind == JsonValueKind.Array ? reply.Rows.Clone() : JsonDocument.Parse("[]").RootElement;
@@ -149,18 +163,19 @@ public sealed class HttpAiAssistantGateway(
             }, ct);
     }
 
-    public Task<AiProvidersDto> ListProvidersAsync(string accessToken, CancellationToken ct) =>
-        SendAsync<ProvidersReply, AiProvidersDto>(HttpMethod.Get, "ai/providers", null, accessToken,
+    public Task<AiProvidersDto> ListProvidersAsync(CallerToken caller, CancellationToken ct) =>
+        SendAsync<ProvidersReply, AiProvidersDto>(HttpMethod.Get, "ai/providers", null, caller,
             Math.Min(options.Value.TimeoutSeconds, 15), reply => new AiProvidersDto(reply.Default, reply.Providers ?? []), ct);
 
     private async Task<TResult> SendAsync<TReply, TResult>(HttpMethod method, string path, HttpContent? content,
-        string accessToken, int timeoutSeconds, Func<TReply, TResult> convert, CancellationToken ct)
+        CallerToken caller, int timeoutSeconds, Func<TReply, TResult> convert, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
 
         using var request = new HttpRequestMessage(method, path) { Content = content };
-        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", caller.AccessToken);
+        if (!string.IsNullOrEmpty(caller.Binding)) request.Headers.TryAddWithoutValidation(TokenBinding.ForwardHeader, caller.Binding);
 
         try
         {

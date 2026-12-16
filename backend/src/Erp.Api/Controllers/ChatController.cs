@@ -16,7 +16,7 @@ namespace Erp.Api.Controllers;
 [ApiController]
 [Route("api/chat")]
 [RequirePage(PageKeys.Messages, PageAction.Read)]
-public class ChatController(IChatService chat, IChatEventBus events, ITenantContext tenant) : ControllerBase
+public class ChatController(IChatService chat, IChatEventBus events, ITenantContext tenant, ISessionService sessions) : ControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(20);
@@ -76,8 +76,8 @@ public class ChatController(IChatService chat, IChatEventBus events, ITenantCont
 
     /// <summary>
     /// Server-Sent Events: "chat" events say which conversation changed (never content), ": ping" comments keep
-    /// proxies from timing out. The stream ends when the access token expires, so a revoked session stops
-    /// receiving events; clients reconnect with a fresh token and re-sync.
+    /// proxies from timing out. The stream ends when the access token expires, and at the next event or
+    /// ping after the session was revoked; clients reconnect with a fresh token and re-sync.
     /// </summary>
     [HttpGet("stream")]
     public async Task Stream(CancellationToken ct)
@@ -107,11 +107,13 @@ public class ChatController(IChatService chat, IChatEventBus events, ITenantCont
                 try
                 {
                     if (!await sub.Reader.WaitToReadAsync(tick.Token)) break;
+                    if (!await SessionActiveAsync(lifetime.Token)) break;
                     while (sub.Reader.TryRead(out var evt))
                         await WriteAsync($"event: chat\ndata: {JsonSerializer.Serialize(evt, Json)}\n\n", lifetime.Token);
                 }
                 catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
                 {
+                    if (!await SessionActiveAsync(lifetime.Token)) break;
                     await WriteAsync(": ping\n\n", lifetime.Token);
                 }
             }
@@ -124,6 +126,10 @@ public class ChatController(IChatService chat, IChatEventBus events, ITenantCont
         await Response.WriteAsync(text, ct);
         await Response.Body.FlushAsync(ct);
     }
+
+    /// <summary>The token was checked when the stream opened; the session may have been revoked since.</summary>
+    private async Task<bool> SessionActiveAsync(CancellationToken ct) =>
+        Guid.TryParse(User.FindFirst(AuthClaims.SessionId)?.Value, out var id) && await sessions.IsActiveAsync(id, ct);
 
     private TimeSpan UntilTokenExpires()
     {

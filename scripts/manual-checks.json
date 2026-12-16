@@ -29,6 +29,20 @@
         "auto": "App.test.tsx › Sign out ends the session on the server"
       },
       {
+        "title": "A copied session gives no access",
+        "steps": ["Sign in as admin@demo.com in Chrome; in the dev tools open Application > Local Storage and check there is no erp.token; then copy the erp_session cookie's value (Application > Cookies)",
+                  "Sign in as staff@demo.com in another browser and replace its erp_session cookie with the copied value", "Reload the page"],
+        "expect": "The page shows the staff user's own menu, never the SuperAdmin's; the API answers the copied session with 401.",
+        "auto": "e2e app.spec.ts › the browser holds no token…; WebSessionTests, TokenBindingTests"
+      },
+      {
+        "title": "An administrator ends someone's session",
+        "steps": ["Sign in as staff@demo.com in a second browser", "As admin@demo.com open Master > Users > Active Sessions",
+                  "Click Sign out on the staff row and confirm", "Click anything in the second browser"],
+        "expect": "The staff row disappears and the second browser is back on the login page.",
+        "auto": "e2e app.spec.ts › an administrator ends a user's session; SessionAdminTests; SessionsPage.test.tsx"
+      },
+      {
         "title": "The session survives the 15-minute access token",
         "steps": ["Sign in", "Leave the tab open for more than 15 minutes", "Click any menu item"],
         "expect": "The screen loads without asking you to sign in (silent refresh).",

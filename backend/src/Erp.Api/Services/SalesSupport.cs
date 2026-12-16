@@ -24,7 +24,7 @@ internal static class Tx
     private static readonly HashSet<string> LockableTables = ["customer_pos", "work_orders", "sales_invoices", "purchase_orders", "goods_receipts",
         "store_credit_notes", "purchase_bills", "debit_notes", "subcontract_challans", "sales_quotations", "delivery_challans",
         "leads", "customer_enquiries", "proforma_invoices", "credit_notes",
-        "labour_work_orders", "labour_challans", "labour_invoices", "item_categories", "hsn_codes", "boms"];
+        "labour_work_orders", "labour_challans", "labour_invoices", "item_categories", "hsn_codes", "boms", "orders"];
 
     /// <summary>Row-locks one document of <typeparamref name="T"/> (FOR UPDATE) in the current organization.</summary>
     public static async Task<T> LockAsync<T>(this ErpDbContext db, string table, Guid id, string notFound, CancellationToken ct)
@@ -37,6 +37,17 @@ internal static class Tx
             .IgnoreQueryFilters().AsTracking().ToListAsync(ct);
         return rows.SingleOrDefault() ?? throw new NotFoundException(notFound);
     }
+}
+
+/// <summary>
+/// The date documents are dated with: India's (UTC+5:30, no daylight saving), like the GST and April-March year rules.
+/// The servers run in UTC, where it is still yesterday until 05:30 in India.
+/// </summary>
+public static class BusinessCalendar
+{
+    private static readonly TimeSpan India = new(5, 30, 0);
+
+    public static DateOnly BusinessDate(this TimeProvider clock) => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(India).DateTime);
 }
 
 /// <summary>Rules every document raised from a Customer P.O. shares.</summary>
@@ -60,9 +71,12 @@ public static class Money
 {
     public static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
 
-    /// <summary>Taxable amount, discount and tax of one line.</summary>
+    /// <summary>
+    /// Taxable amount, discount and tax of one line, worked out from the rate and percentages as they are stored (2 decimals).
+    /// </summary>
     public static (decimal Gross, decimal Discount, decimal Amount, decimal Tax) Line(int qty, decimal rate, decimal discountPercent, decimal taxRate)
     {
+        (rate, discountPercent, taxRate) = (R2(rate), R2(discountPercent), R2(taxRate));
         var gross = R2(qty * rate);
         var amount = R2(gross * (100 - discountPercent) / 100);
         var tax = R2(amount * taxRate / 100);
