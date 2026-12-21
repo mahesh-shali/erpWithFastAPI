@@ -23,6 +23,8 @@ public class ProformaInvoice : ITenantOwned
     public string? BillingAddress { get; set; }
     public string? BillingTaxId { get; set; }
     public string? BillingState { get; set; }
+    /// <summary>Customer's country, copied with the state: it decides whether the state is read as an Indian one.</summary>
+    public string? BillingCountry { get; set; }
     public decimal SubTotal { get; set; }
     public decimal TaxTotal { get; set; }
     public decimal RoundOff { get; set; }

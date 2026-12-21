@@ -22,6 +22,7 @@ public sealed class ProformaInvoiceConfiguration : IEntityTypeConfiguration<Prof
         e.Property(x => x.BillingAddress).HasMaxLength(800);
         e.Property(x => x.BillingTaxId).HasMaxLength(20);
         e.Property(x => x.BillingState).HasMaxLength(100);
+        e.Property(x => x.BillingCountry).HasMaxLength(100);
         e.Property(x => x.SubTotal).HasPrecision(16, 2);
         e.Property(x => x.TaxTotal).HasPrecision(16, 2);
         e.Property(x => x.RoundOff).HasPrecision(8, 2);

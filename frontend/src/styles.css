@@ -43,6 +43,7 @@ label { display: grid; gap: .3rem; font-size: .9rem; color: var(--muted); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
 .stat span { color: var(--muted); font-size: .85rem; display: block; }
 .stat strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.layout .stats > .card { margin: 0; }
 
 .chat h2 { margin-top: 0; }
 .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin-bottom: .75rem; }
@@ -172,6 +173,8 @@ code { background: #f3f4f6; padding: .05rem .35rem; border-radius: 4px; font-siz
 .badge.off { background: #f3f4f6; color: #4b5563; }
 .settings-card { max-width: 760px; }
 .settings-card h2 { display: flex; gap: .6rem; align-items: center; margin-top: 0; }
+.statement-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1rem; align-items: start; }
+.statement-sides > .card.card.card { margin: 0; }   /* over the space between stacked cards */
 .settings-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
 .code-action { display: grid; gap: .6rem; align-content: start; border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
 .code-action h3 { margin: 0; font-size: 1rem; }
@@ -294,6 +297,11 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .status-submitted { background: #e7f5e7; color: #006300; }
 .status-cancelled { background: #fdecea; color: var(--danger); }
 .tag { margin-left: .4rem; font-size: .7rem; border-radius: 999px; padding: .05rem .45rem; background: var(--accent-weak); color: var(--accent); }
+.tag.danger { background: #fdecea; color: #b3261e; }
+.upload-columns { margin-top: .75rem; }
+.upload-columns summary { cursor: pointer; color: var(--muted); }
+.checks { margin: 0; padding: 0; list-style: none; display: grid; gap: .4rem; }
+.checks .tag { margin-left: 0; }
 .tag.warn { background: #fff4e5; color: #9a5b00; }
 td.in { color: #006300; }
 td.out { color: var(--danger); }
@@ -472,3 +480,18 @@ tr.selected td { background: var(--accent-weak); }
   .invoice { border: 0; padding: 0; max-width: none; }
   .invoice-lines tr { break-inside: avoid; }
 }
+
+/* Plans (Settings > Plan & billing), and the e-invoice / e-way bill of a sales invoice */
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.plans > section.card { margin: 0; }
+.plans ul { padding-left: 1.1rem; }
+.plan-price { font-size: 1.4rem; }
+.plan-options { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 1rem; padding: .5rem .75rem .75rem; display: grid; gap: .5rem; }
+.gst-docs { margin-bottom: 1rem; }
+.gst-doc { margin-top: .75rem; }
+.gst-doc p { margin: .15rem 0; }
+.gst-number { overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; }
+.button.locked { opacity: .75; }
+.gst-print { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; font-size: .75rem; margin-bottom: .75rem; }
+.gst-print p { margin: .15rem 0; }
+.gst-print img { width: 32mm; height: 32mm; flex: none; }

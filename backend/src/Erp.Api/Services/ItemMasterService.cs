@@ -105,11 +105,8 @@ public sealed class ItemMasterService(ErpDbContext db, IDistributedCache cache, 
     {
         var code = req.Code.Trim();
         if (await db.HsnCodes.AnyAsync(h => h.Code == code, ct)) throw new ConflictException($"Code {code} already exists.");
-        var h = new HsnCode
-        {
-            Id = Guid.NewGuid(), Code = code, Kind = Kind(req.Kind, code), Description = Clean(req.Description), TaxRate = req.TaxRate,
-            IsActive = req.IsActive,
-        };
+        var h = new HsnCode { Id = Guid.NewGuid() };
+        Apply(h, req);
         db.HsnCodes.Add(h);
         await db.SaveChangesAsync(ct);
         return await HsnAsync(h.Id, ct);
@@ -125,11 +122,7 @@ public sealed class ItemMasterService(ErpDbContext db, IDistributedCache cache, 
             var old = h.Code;
             if (code != old && await db.HsnCodes.AnyAsync(x => x.Code == code && x.Id != id, ct))
                 throw new ConflictException($"Code {code} already exists.");
-            h.Code = code;
-            h.Kind = Kind(req.Kind, code);
-            h.Description = Clean(req.Description);
-            h.TaxRate = req.TaxRate;
-            h.IsActive = req.IsActive;
+            Apply(h, req);
             await db.SaveChangesAsync(ct);
             var changed = 0;
             if (code != old)
@@ -152,6 +145,15 @@ public sealed class ItemMasterService(ErpDbContext db, IDistributedCache cache, 
         await db.SaveChangesAsync(ct);
     }
 
+    internal static void Apply(HsnCode h, UpsertHsnCodeRequest req)
+    {
+        h.Code = req.Code.Trim();
+        h.Kind = Kind(req.Kind, h.Code);
+        h.Description = Clean(req.Description);
+        h.TaxRate = req.TaxRate;
+        h.IsActive = req.IsActive;
+    }
+
     private static string Kind(string? kind, string code)
     {
         if (string.IsNullOrWhiteSpace(kind)) return HsnKind.Of(code);
@@ -168,6 +170,7 @@ public sealed class ItemMasterService(ErpDbContext db, IDistributedCache cache, 
 public static class ItemMasters
 {
     private static readonly Regex HsnPattern = new(HsnCode.Pattern, RegexOptions.Compiled);
+    internal static bool IsHsn(string code) => HsnPattern.IsMatch(code);
 
     /// <summary>
     /// The category name to store: the master's spelling of it; a name not in the master yet is added (active). An inactive
@@ -200,7 +203,7 @@ public static class ItemMasters
     {
         code = string.IsNullOrWhiteSpace(code) ? null : code.Trim();
         if (code is null || code == current) return code;
-        if (!HsnPattern.IsMatch(code)) throw new DomainException("The HSN / SAC code must be 4 to 8 digits.");
+        if (!IsHsn(code)) throw new DomainException("The HSN / SAC code must be 4 to 8 digits.");
         var found = await db.HsnCodes.AsNoTracking().FirstOrDefaultAsync(h => h.Code == code, ct);
         if (found is null)
         {

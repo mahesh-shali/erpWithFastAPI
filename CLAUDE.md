@@ -135,8 +135,8 @@ mapping). Production on Render uses it: the AI service is on the free plan, whic
 (`cache.py`, keyed by org + provider/model + question + user's readable pages) → `llm.py` picks the LLM the user chose
 (`groq` = Groq, `local` = any OpenAI-compatible server such as Ollama via `LOCAL_LLM_BASE_URL`; only configured ones
 are offered, `GET /api/ai/providers`; `LLM_PROVIDER` is the default) → `agent.py` tool loop with schema prompt from
-`schema.py` → every SQL passes `sql_guard.py` (sqlglot AST: single SELECT, allow-listed tables, blocked
-functions, forced LIMIT) → `db.py` executes under RLS → audited via `log_chat()`. Tables the AI may touch
+`schema.py` → every SQL passes `sql_guard.py` (sqlglot AST: single SELECT, allow-listed tables and
+functions (`ALLOWED_FUNCTIONS`: never add one that runs SQL text or reads settings), forced LIMIT) → `db.py` executes under RLS → audited via `log_chat()`. Tables the AI may touch
 for a user depend on page rights (`PAGE_TABLES` in `sql_guard.py`).
 
 **Sales flow** (make-to-order; README § Sales flow). Master › Inventory › **Items** (page key still `products`,
@@ -200,6 +200,41 @@ notes, store credit notes and stores, `ExposeDeliveryChallansAndProformasToAi` d
 `frontend/src/pages/sales/`, `pages/production/`, `pages/inventory/StockDetailsPages.tsx`. Customers and Items
 (`pages/DataPages.tsx`) are server-paged with search (`usePagedList`): never go back to a fixed "first 25" list, since a
 new record past the first page looks as if saving failed.
+
+**Paid plans** (README § Plans and payments; `Domain/Billing.cs`, `Services/BillingService.cs`, `PaymentGateway.cs`): Free / Pro (one
+`PlanBundle`) / Pro Max, 30-day payments through Razorpay Payment Links. The plan **is** the paid `plan_payments` rows covering now; never store it
+elsewhere, and only `SettleAsync` (which asks the provider) may mark one paid. Test mode (`rzp_test_` keys in `.env`, read by `dev.sh`; or simulated) adds `EndTestPlansAsync` (back to Free), which must stay refused when `!gateway.IsTest`; the e2e plan tests need `SIMULATE_PAYMENTS=1 ./dev.sh`. Gate a feature with `IBillingService.EnsureAsync(PlanFeature.X)` (402);
+a new feature goes in `PlanFeature.Available` when its screen ships (a bundle is on sale once all of it is there). **E-invoice / e-way
+bill** (`GstDocumentService`, `GstPayloads`, `GspClient` = ClearTax, table `gst_documents`): the row is committed as Pending under the invoice lock
+*before* the provider is called, never inside the transaction; no answer = stays Pending (live), a refusal = Failed. A live document blocks invoice
+cancel. The token is per organization (a shared one would let an organization file under another's GSTIN). Without keys both providers are simulated
+in Development / Testing only. The AI can't query these tables.
+**GSTR-1 / Tally Upload** (pages `gstr1`, `tally-upload`, `/reports/gstr1`, `/reports/tally`, `pages/reports/GstReturnPages.tsx`): read-only, nothing stored.
+Both read `OutwardSupplies.LoadAsync`, so they can't disagree: add a new outward document (e.g. service invoice) there and to the number list in
+`Gstr1Service`. A credit note follows its invoice's GSTIN, state, HSN and tax kind. Tally amounts: credit positive, debit negative, entries add up to 0
+(`TallyVoucher.Balanced`, `.Money` for receipts, payments and transfers). Ledger names come from `TallyNames` in a fixed order over **all** parties, accounts and
+heads, so they are the same in every file: add new kinds at the end. A bill's name must be the same in its `New Ref` and every `Agst Ref` (`BillNamesAsync`). Files travel as text inside JSON (`ExportFileDto`, `components/download.ts`) because the desktop bridge carries only JSON.
+
+**General Ledger** (page `ledger`, `/accounts/ledger`, `GeneralLedgerService`, `LedgerPage.tsx`): read-only, nothing stored, no plan needed. `AccountingBooks.LoadAsync`
+turns every issued document into balanced entries for **both** the ledger and the Tally file: a new document that moves money or debt is added there, once. It
+must agree with `Settlements` (so *Rejection* debit notes are left out); `GeneralLedgerTests` compares the two. API balances are debit positive, the books' entries
+credit positive (Tally's sign). **Journal Vouchers** (page `journal-vouchers`, `JournalService`, `Domain/Journal.cs`, `JournalPages.tsx`): no drafts, cancel only, never on
+a bank account or cash box, settle nothing. `ledger_accounts` are the organization's own ledgers; a typed head of the same name maps to one (`AccountingBooks.ChartAsync`,
+which every reader of ledgers uses). Groups: `LedgerGroups`. Ledgers are addressed by `TallyLedger.Key` (`customer:{id}`, `bank:{id}`, `ledger:{id}`, `expense:RENT`, …), never by name.
+
+**Profit & Loss / Balance Sheet** (pages `profit-and-loss`, `balance-sheet`, `FinancialStatementService`, `StatementPages.tsx`): `GeneralLedgerService.LoadAsync` + `StockValues`
+(stock at cost on any day). Both statements use the same two sources, so the sides are equal by construction: an equal total proves nothing, check figures
+(`FinancialStatementTests`). A new document that moves stock without a sale or purchase in the books (like a delivery challan) needs its place in `StockValues`, or it shows as profit or loss.
+
+**Bank transactions** (README § Accounts; `Domain/Banking.cs`, `BankingService`, `ExpenseBillService`, `Settlements`, screens `pages/accounts/`; pages
+`bank-accounts`, `bank-transactions`, `receipts`, `payments`, `expense-bills`): books only, no money is moved. One table `bank_transactions` (Receipt `RCT`,
+Payment `PMT`, Transfer `TRF`), no drafts: `Submitted` on save → Cancelled. `bank_allocations` set money (+ `deduction`, e.g. TDS) against a sales / labour
+invoice or purchase / expense bill; the rest is an advance. Balances and what a document owes are **always computed** (`db.Rows(kind)`), never stored. Lock order:
+transaction, then documents (kind, id); a document's cancel calls `EnsureNotSettledAsync` under its own lock (do so for any new document that can be
+settled: add it to `SettlementKind`, `BankAllocation`, `Rows`). A credit / debit note submit calls `EnsureNoteFitsAsync` under the
+invoice / bill locks: it refuses taking off more than a document with receipts or payments still owes (the user moves that much of the
+receipt to an advance first), so what's owed never goes below zero (do the same for any new note that lowers a settled document). Recording has `[RequireFeature(PlanFeature.BankTransactions)]`; reading, ticking off and
+cancelling don't, so a lapsed plan can't block an invoice. The AI can't query these tables (account numbers).
 
 **Procure-to-pay and approvals** (ROADMAP.md Phase 1). **Purchase Order** (`PurchaseOrderService`, `Domain/Purchase.cs`,
 page `purchase-orders`, screens `pages/purchase/`) is numbered per Indian financial year, `PO/001/2026-27`, via
@@ -326,6 +361,21 @@ separate profiles. Don't relax the hardening in `security.ts`/`ipc.ts` or the El
   rounds them up for work orders (integer quantities, "Fill from BOM"). Cost maths `BomService.LineAmount` /
   `OperationCost` = `bomLineAmount` / `bomOperationCost` (`BomPages.tsx`); change both. An item with BOMs or on BOM lines
   can't be deleted. The AI can query materials, processes and BOMs (`ExposePurchaseEngineeringLabourToAi`).
+- **Machines, terms, rejection reasons** (`GeneralMasterService`): Machine Register (page `machines`, `/maintenance/machines`), Master ›
+  General › Terms & Conditions (`terms`, kinds Payment / Delivery) and Rejection Reasons (`rejection-reasons`). Terms and reasons are
+  only suggestions (`components/MasterSuggestions.tsx`, `<datalist>`): documents copy the text. The AI can't query them.
+- **Excel Upload** (page `master-upload`, `/master/excel-upload`, `MasterUploadService`): each master is a `MasterSheet<Entity, UpsertRequest>` in
+  `MasterSheets.cs`. A row becomes the Upsert…Request of the master's own screen and goes through the same static `Apply` and validation attributes, so a
+  field added to a master needs the same name on entity and request, plus a column there. Check and import run the same code; one error = nothing saved;
+  blank cells change nothing; customers and vendors are found by name. Rights: `master-upload` **and** Write / Update on the master's page. Opening stock
+  only for new items, through `IStockPosting.PostNewItemsAsync`. The 5 MB body limit is set in five places (controller, both nginx files, k8s ingress,
+  desktop `api-client.ts`). Uploaded workbooks are untrusted: keep the unpacked-size check and never calculate formulas.
+- **States** are a fixed GST list (`Domain/IndianStates.cs` = `components/IndianStates.tsx`; change both), not a master: save every
+  address state through `IndianStates.Normalize(state, country)` and compare only with `SalesInvoiceService.IsInterState(company, state, partyCountry)` (the country keeps a foreign "GA" from becoming Goa), because the
+  state decides CGST + SGST or IGST ("MH" = "Maharashtra"). An issued document decides that from **its own frozen copy**, never the
+  party's live record: `BillingState` + `BillingCountry` on sales, labour and proforma invoices (a credit note uses its invoices'),
+  `VendorState` + `VendorCountry` on purchase bills, debit notes and expense bills, copied on save and again on submit
+  (migration `FreezePartyCountryOnDocuments`). Otherwise editing a customer would change filed GSTR-1s, Tally files and the ledger.
 - `products.is_active` has no EF default on purpose (EF skips an explicit `false` on insert when a bool has a default);
   inactive items are filtered out of `/api/stock/items`, not out of `/api/products`.
 - **Print templates are untrusted input.** Keep the whole pipeline in `PrintTemplateRenderer`: data model values are
@@ -354,3 +404,6 @@ separate profiles. Don't relax the hardening in `security.ts`/`ipc.ts` or the El
 customer P.O.s, work orders or invoices; `e2e/sales.spec.ts` creates its own and cancels them.
 Logins: `admin@demo.com` / `Admin@123` (SuperAdmin), `manager@demo.com` / `Manager@123` (Admin),
 `lead@demo.com` / `Lead@12345` (Manager), `staff@demo.com` / `Staff@1234` (User).
+`Data/GstDemoData.cs` seeds a third organization, also into an existing database: `gst@demo.com` / `Gst@12345` (SuperAdmin, Pro Max), with
+documents for every GSTR-1 table and for Tally. `Gstr1AndTallyTests` and `e2e/gst-returns.spec.ts` check its exact figures: change them together.
+`Data/BankDemoData.cs` adds bank transactions to the same organization in a step of its own (`BankingTests` checks the balances).

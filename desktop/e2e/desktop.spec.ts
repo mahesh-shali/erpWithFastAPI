@@ -110,8 +110,28 @@ test('a session revoked on the server sends the user back to sign-in', async () 
   const { app, win } = await launch();
   await signIn(win);
   server.revokeAll(); // e.g. "sign out all other devices" from another machine
-  await win.getByRole('link', { name: 'Analytics', exact: true }).click(); // 401 -> refresh rejected -> signed out
+  // The click only makes sure some request meets the 401 (-> refresh rejected -> signed out). A request the
+  // dashboard is still making can get there first and sign out on its own, taking the link away mid-click
+  // (flaky in CI): that is the same outcome, so the click may fail; the sign-in screen is what's tested.
+  await win.getByRole('link', { name: 'Analytics', exact: true }).click({ timeout: 5_000 }).catch(() => undefined);
   await expect(win.getByRole('form', { name: 'login form' })).toBeVisible();
+  await app.close();
+});
+
+test('saves a file the app made (GSTR-1) in spite of the locked-down window', async () => {
+  const { app, win } = await launch();
+  await signIn(win);
+  const target = path.join(userData, 'saved.json');
+  // Stands in for the "Save as" dialog.
+  await app.evaluate(({ session }, file) => {
+    session.defaultSession.on('will-download', (_e, item) => item.setSavePath(file));
+  }, target);
+  await win.getByRole('button', { name: /Master/ }).click();
+  await win.getByRole('button', { name: /Parties/ }).click().catch(() => undefined);
+  await win.getByRole('link', { name: 'GSTR-1' }).click();
+  await win.getByRole('button', { name: 'Download JSON' }).click();
+  await expect(win.getByRole('status')).toContainText('GSTR1_TEST.json downloaded');
+  await expect.poll(() => { try { return readFileSync(target, 'utf8'); } catch { return ''; } }).toBe('{"gstin":"₹"}');
   await app.close();
 });
 

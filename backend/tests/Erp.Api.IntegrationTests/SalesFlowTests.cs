@@ -308,7 +308,7 @@ public class SalesFlowTests(ApiFactory factory)
 
         var item = await Item(c, "C-1");
         await ConfirmedPo(c, cust.Id, new CustomerPoLineRequest(item.Id, 1, 10m));
-        (await Error(await c.DeleteAsync($"/api/customers/{cust.Id}"), HttpStatusCode.Conflict)).Should().Contain("P.O.s or invoices");
+        (await Error(await c.DeleteAsync($"/api/customers/{cust.Id}"), HttpStatusCode.Conflict)).Should().Contain("P.O.s, invoices, receipts or journal vouchers");
     }
 
     [Fact]
@@ -464,6 +464,28 @@ public class SalesFlowTests(ApiFactory factory)
         (await c.PutAsJsonAsync($"/api/sales-invoices/{inv.Id}", new UpsertSalesInvoiceRequest(cust.Id, null, null, null, main.Id, null, null,
             [new SalesInvoiceLineRequest(null, item.Id, 1, 1m)]))).StatusCode.Should().Be(HttpStatusCode.BadRequest);   // submitted: read-only
         (await c.DeleteAsync($"/api/sales-invoices/{inv.Id}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task An_issued_invoice_keeps_its_tax_split_when_the_customer_changes_country()
+    {
+        var c = await NewOrg();
+        await Ok<CompanyDto>(await c.PutAsJsonAsync("/api/company", new UpdateCompanyRequest("Goa Works", null, "Goa", null, null, null)));
+        var main = await MainStore(c);
+        var item = await Ok<ProductDto>(await c.PostAsJsonAsync("/api/products", new UpsertProductRequest("TR-GA", "Trading item", null, 100m, 5,
+            TaxRate: 18m)));
+        var cust = await Customer(c, "GA");                       // Goa, India: CGST + SGST
+        var inv = await Ok<SalesInvoiceDto>(await c.PostAsJsonAsync("/api/sales-invoices", new UpsertSalesInvoiceRequest(cust.Id, null, null, null,
+            main.Id, null, null, [new SalesInvoiceLineRequest(null, item.Id, 1, 100m)])));
+        (await Ok<SalesInvoiceDto>(await c.PostAsync($"/api/sales-invoices/{inv.Id}/submit", null))).InterState.Should().BeFalse();
+
+        // The customer is changed to the USA afterwards: "GA" is now Georgia, so new documents are inter-state ...
+        await Ok<CustomerDto>(await c.PutAsJsonAsync($"/api/customers/{cust.Id}", new UpsertCustomerRequest(cust.Name, null, "Atlanta", "USA",
+            State: "GA")));
+        (await Ok<SalesInvoiceDto>(await c.PostAsJsonAsync("/api/sales-invoices", new UpsertSalesInvoiceRequest(cust.Id, null, null, null,
+            main.Id, null, null, [new SalesInvoiceLineRequest(null, item.Id, 1, 100m)])))).InterState.Should().BeTrue();
+        // ... but the issued invoice keeps the country it was issued with.
+        (await c.GetFromJsonAsync<SalesInvoiceDto>($"/api/sales-invoices/{inv.Id}"))!.InterState.Should().BeFalse();
     }
 
     // ---------------- Rights & tenants ----------------

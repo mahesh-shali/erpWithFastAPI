@@ -74,10 +74,10 @@ public sealed class PurchaseBillService(ErpDbContext db, IStockPosting posting, 
             .Select(d => new DocumentLinkDto(d.Id, d.Number, d.Status, d.NoteDate, d.GrandTotal, d.Reason))
             .ToListAsync(ct);
         var t = Totals(b.Lines, b);
-        return new PurchaseBillDto(b.Id, b.Number, b.Status, b.VendorId, b.Vendor!.Name, b.Vendor.State, b.Vendor.TaxId, b.BillDate,
+        return new PurchaseBillDto(b.Id, b.Number, b.Status, b.VendorId, b.Vendor!.Name, b.VendorState, b.Vendor.TaxId, b.BillDate,
             b.VendorInvoiceNo, b.VendorInvoiceDate, b.DueDate, b.Remarks, b.GrossTotal, b.DiscountTotal, b.SubTotal, b.Freight,
             b.PackingForwarding, b.Insurance, t.Taxable, t.ChargesTax, b.TaxTotal, b.OtherCharges, b.RoundOff, b.GrandTotal,
-            SalesInvoiceService.IsInterState(companyState, b.Vendor.State), AmountInWords.Rupees(b.GrandTotal), createdBy, b.CreatedAt,
+            SalesInvoiceService.IsInterState(companyState, b.VendorState, b.VendorCountry), AmountInWords.Rupees(b.GrandTotal), createdBy, b.CreatedAt,
             b.SubmittedAt, b.CancelledAt,
             b.Lines.OrderBy(l => l.LineNo).Select(l =>
             {
@@ -156,6 +156,7 @@ public sealed class PurchaseBillService(ErpDbContext db, IStockPosting posting, 
             var b = await db.LockAsync<PurchaseBill>("purchase_bills", id, "Purchase bill not found.", ct);
             if (b.Status != DocStatus.Draft) throw new DomainException($"This purchase bill is already {b.Status.ToLowerInvariant()}.");
             await EnsureInvoiceNotBookedAsync(b.Id, b.VendorId, b.VendorInvoiceNo, ct);
+            await SnapshotVendorAsync(b, ct);
             var lines = await db.PurchaseBillLines.Where(l => l.PurchaseBillId == id).OrderBy(l => l.LineNo).ToListAsync(ct);
             var grnLines = await LockGrnsAsync(lines, ct);
             foreach (var l in lines)
@@ -181,6 +182,7 @@ public sealed class PurchaseBillService(ErpDbContext db, IStockPosting posting, 
         {
             var b = await db.LockAsync<PurchaseBill>("purchase_bills", id, "Purchase bill not found.", ct);
             if (b.Status != DocStatus.Submitted) throw new DomainException("Only submitted purchase bills can be cancelled.");
+            await db.EnsureNotSettledAsync(SettlementKind.PurchaseBill, id, ct);
             var dn = await db.DebitNotes.AsNoTracking()
                 .Where(d => d.Status != DocStatus.Cancelled && d.Lines.Any(l => l.SourceDocumentId == id && l.PurchaseBillLineId != null))
                 .Select(d => new { d.Number, d.Status }).FirstOrDefaultAsync(ct);
@@ -234,9 +236,17 @@ public sealed class PurchaseBillService(ErpDbContext db, IStockPosting posting, 
         return (t.Taxable, t.ChargesTax);
     }
 
+    /// <summary>Copies the vendor's state and country onto the document (on save and again on submit): they decide CGST + SGST or IGST.</summary>
+    private async Task SnapshotVendorAsync(PurchaseBill x, CancellationToken ct)
+    {
+        var v = await db.Vendors.AsNoTracking().Where(v => v.Id == x.VendorId).Select(v => new { v.State, v.Country }).SingleAsync(ct);
+        (x.VendorState, x.VendorCountry) = (v.State, v.Country);
+    }
+
     private void Apply(PurchaseBill b, UpsertPurchaseBillRequest req, Vendor vendor, Dictionary<Guid, GoodsReceiptLine> grnLines)
     {
         b.VendorId = vendor.Id;
+        (b.VendorState, b.VendorCountry) = (vendor.State, vendor.Country);
         b.BillDate = req.BillDate ?? Today;
         b.VendorInvoiceNo = req.VendorInvoiceNo.Trim().ToUpperInvariant();
         b.VendorInvoiceDate = req.VendorInvoiceDate;

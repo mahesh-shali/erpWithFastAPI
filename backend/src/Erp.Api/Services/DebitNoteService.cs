@@ -66,8 +66,8 @@ public sealed class DebitNoteService(ErpDbContext db, IStockPosting posting, ITe
         var companyState = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrganizationId).Select(o => o.State)
             .FirstOrDefaultAsync(ct);
         var createdBy = await db.Users.AsNoTracking().Where(u => u.Id == d.CreatedByUserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        return new DebitNoteDto(d.Id, d.Number, d.Kind, d.Status, d.VendorId, d.Vendor!.Name, d.Vendor.State, d.Vendor.TaxId, d.NoteDate,
-            d.Reason, d.Remarks, d.SubTotal, d.TaxTotal, d.RoundOff, d.GrandTotal, SalesInvoiceService.IsInterState(companyState, d.Vendor.State),
+        return new DebitNoteDto(d.Id, d.Number, d.Kind, d.Status, d.VendorId, d.Vendor!.Name, d.VendorState, d.Vendor.TaxId, d.NoteDate,
+            d.Reason, d.Remarks, d.SubTotal, d.TaxTotal, d.RoundOff, d.GrandTotal, SalesInvoiceService.IsInterState(companyState, d.VendorState, d.VendorCountry),
             AmountInWords.Rupees(d.GrandTotal), createdBy, d.CreatedAt, d.SubmittedAt, d.CancelledAt,
             d.Lines.OrderBy(l => l.LineNo).Select(l => new DebitNoteLineDto(l.Id, l.LineNo, (l.GoodsReceiptLineId ?? l.PurchaseBillLineId)!.Value,
                 l.SourceDocumentId, numbers.GetValueOrDefault(l.SourceDocumentId) ?? "", l.ProductId, l.Product!.Sku, l.Product.Name,
@@ -109,6 +109,7 @@ public sealed class DebitNoteService(ErpDbContext db, IStockPosting posting, ITe
                 CreatedByUserId = tenant.UserId, Status = DocStatus.Draft,
             };
             Apply(d, req, sources);
+            await SnapshotVendorAsync(d, ct);
             db.DebitNotes.Add(d);
             await db.SaveChangesAsync(ct);
             return d.Id;
@@ -128,6 +129,7 @@ public sealed class DebitNoteService(ErpDbContext db, IStockPosting posting, ITe
                 throw new DomainException($"The date must stay in financial year {FinancialYear.Label(d.NoteDate)} (the number's year).");
             await db.DebitNoteLines.Where(l => l.DebitNoteId == id).ExecuteDeleteAsync(ct);
             Apply(d, req, sources);
+            await SnapshotVendorAsync(d, ct);
             foreach (var line in d.Lines) { line.DebitNoteId = id; db.DebitNoteLines.Add(line); }
             await db.SaveChangesAsync(ct);
             return true;
@@ -151,6 +153,7 @@ public sealed class DebitNoteService(ErpDbContext db, IStockPosting posting, ITe
         {
             var d = await db.LockAsync<DebitNote>("debit_notes", id, "Debit note not found.", ct);
             if (d.Status != DocStatus.Draft) throw new DomainException($"This debit note is already {d.Status.ToLowerInvariant()}.");
+            await SnapshotVendorAsync(d, ct);
             var lines = await db.DebitNoteLines.Where(l => l.DebitNoteId == id).OrderBy(l => l.LineNo).ToListAsync(ct);
             if (d.Kind == DebitNoteKind.Rejection)
             {
@@ -177,6 +180,9 @@ public sealed class DebitNoteService(ErpDbContext db, IStockPosting posting, ITe
                                                   $"({bl.DebitedAmount:0.00} of {bl.Amount:0.00} already debited).");
                     bl.DebitedAmount += l.Amount;
                 }
+                // Under the bill locks, which payments take too: the note can't debit money that was already paid.
+                await db.EnsureNoteFitsAsync(SettlementKind.PurchaseBill,
+                    lines.Select(l => (l.SourceDocumentId, l.Amount + l.TaxAmount + (l.LineNo == 1 ? d.RoundOff : 0m))), ct);
             }
             d.Status = DocStatus.Submitted;
             d.SubmittedAt = clock.GetUtcNow().UtcDateTime;
@@ -243,6 +249,13 @@ public sealed class DebitNoteService(ErpDbContext db, IStockPosting posting, ITe
 
     /// <summary>What each request line is raised on: source document, product, discount and GST (the rate comes from the request).</summary>
     private sealed record Source(Guid LineId, Guid DocumentId, Guid ProductId, decimal DiscountPercent, decimal TaxRate);
+
+    /// <summary>Copies the vendor's state and country onto the document (on save and again on submit): they decide CGST + SGST or IGST.</summary>
+    private async Task SnapshotVendorAsync(DebitNote x, CancellationToken ct)
+    {
+        var v = await db.Vendors.AsNoTracking().Where(v => v.Id == x.VendorId).Select(v => new { v.State, v.Country }).SingleAsync(ct);
+        (x.VendorState, x.VendorCountry) = (v.State, v.Country);
+    }
 
     private void Apply(DebitNote d, UpsertDebitNoteRequest req, Dictionary<Guid, Source> sources)
     {

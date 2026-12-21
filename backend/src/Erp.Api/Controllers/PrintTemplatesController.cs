@@ -105,7 +105,7 @@ public class PrintTemplatesController(IPrintTemplateScope scope, IDocumentPrintS
         if (req.DocumentId is not null && orgId != tenant.OrganizationId)
             throw new DomainException("Another organization's formats can only be previewed with sample data.");
         var company = await db.Organizations.AsNoTracking().Where(o => o.Id == orgId)
-            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId)).SingleAsync(ct);
+            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId, o.City, o.PostalCode)).SingleAsync(ct);
         var model = await printing.PreviewModelAsync(req.PageKey, req.DocumentId, company, ct);
         var r = PrintTemplateRenderer.Render(req.Body, model);
         return new RenderedTemplateDto(null, "Preview", 0, r.Html, r.Css);

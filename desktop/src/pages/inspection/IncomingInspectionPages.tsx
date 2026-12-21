@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type GoodsReceipt, type GoodsReceiptSummary, type PagedResult } from '../../api/client';
+import { REASON_LIST_ID, RejectionReasonList } from '../../components/MasterSuggestions';
 import { usePermissions } from '../../auth/PermissionsContext';
 import { errorText, fmtDate, num } from '../inventory/format';
 import { DocPill, Pager, useDocAction } from '../sales/shared';
@@ -80,7 +81,12 @@ export function IncomingInspectionPage() {
   const { busy, error, setError, notice, act } = useDocAction();
 
   const fill = useCallback((g: GoodsReceipt) => { setGrn(g); setRows(rowsFor(g)); setRemarks(g.inspectionRemarks ?? ''); }, []);
-  useEffect(() => { api.incomingInspection(id!).then(fill).catch((e) => setError(errorText(e))); }, [id, fill, setError]);
+  useEffect(() => {
+    // A late answer (e.g. the dev double run, or a quick switch of GRN) must not wipe what the user has typed since.
+    let current = true;
+    api.incomingInspection(id!).then((g) => { if (current) fill(g); }).catch((e) => { if (current) setError(errorText(e)); });
+    return () => { current = false; };
+  }, [id, fill, setError]);
 
   const liveNote = grn?.creditNotes.find((n) => n.status !== 'Cancelled');
   const editable = !!grn && grn.status === 'Submitted' && !liveNote && can(PAGE, 'write');
@@ -100,7 +106,7 @@ export function IncomingInspectionPage() {
         rejectionReason: rejected(r) > 0 ? r.reason.trim() : null })),
     }), fill);
   }
-  const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const setRow = (i: number, patch: Partial<Row>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   return (
     <>
@@ -143,7 +149,7 @@ export function IncomingInspectionPage() {
                       : num.format(Number(r.accepted))}</td>
                     <td className="num">{num.format(Math.max(0, rejected(r)))}</td>
                     <td>{editable
-                      ? <input aria-label={`Reason ${r.sku}`} maxLength={200} disabled={rejected(r) <= 0} value={rejected(r) > 0 ? r.reason : ''}
+                      ? <input aria-label={`Reason ${r.sku}`} list={REASON_LIST_ID} maxLength={200} disabled={rejected(r) <= 0} value={rejected(r) > 0 ? r.reason : ''}
                         onChange={(e) => setRow(i, { reason: e.target.value })} />
                       : (r.reason || '—')}</td>
                   </tr>
@@ -151,6 +157,7 @@ export function IncomingInspectionPage() {
               </tbody>
             </table>
           </div>
+          {editable && <RejectionReasonList />}
           <fieldset disabled={!editable || busy} className="form-grid">
             <label className="span-all">Remarks<input maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
           </fieldset>

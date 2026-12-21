@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   api, type CustomerPo, type DocumentLink, type PagedResult, type ProformaInvoice, type ProformaInvoiceSummary, type UpsertProformaInvoice,
 } from '../../api/client';
+import { TermList, termListId } from '../../components/MasterSuggestions';
 import { usePermissions } from '../../auth/PermissionsContext';
 import { errorText, fmtDate, inr, num, today } from '../inventory/format';
 import { DocPill, PO_ROUTE, PROFORMA_ROUTE, Pager, useDocAction } from './shared';
@@ -196,8 +197,8 @@ export function ProformaInvoicePage() {
           <label>Valid until<input type="date" min={form.proformaDate} value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} /></label>
           <label>Advance %<input type="number" min={0} max={100} step="0.01" required value={form.advancePercent}
             onChange={(e) => setForm({ ...form, advancePercent: e.target.value })} /></label>
-          <label className="span-all">Payment terms<input maxLength={200} value={form.paymentTerms} placeholder="e.g. 30% advance, balance before dispatch"
-            onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></label>
+          <label className="span-all">Payment terms<input maxLength={200} list={termListId('Payment')} value={form.paymentTerms} placeholder="e.g. 30% advance, balance before dispatch"
+            onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /><TermList kind="Payment" /></label>
         </fieldset>
 
         <div className="table-wrap">

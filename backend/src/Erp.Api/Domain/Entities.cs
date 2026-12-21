@@ -19,6 +19,9 @@ public class Organization
     public string? Email { get; set; }
     /// <summary>GSTIN / VAT number.</summary>
     public string? TaxId { get; set; }
+    /// <summary>City and PIN code: the e-invoice and e-way bill want them apart from the address.</summary>
+    public string? City { get; set; }
+    public string? PostalCode { get; set; }
 }
 
 public class User
@@ -201,6 +204,12 @@ public static class PageKeys
     public const string Materials = "materials";
     /// <summary>Master › Engineering › Processes: operations with hourly rates (BOM routings).</summary>
     public const string Processes = "processes";
+    /// <summary>Master › General › Rejection Reasons, offered on Incoming Inspection.</summary>
+    public const string RejectionReasons = "rejection-reasons";
+    public const string Gstr1 = "gstr1";
+    public const string TallyUpload = "tally-upload";
+    /// <summary>Master › General › Terms &amp; Conditions: standard payment / delivery terms.</summary>
+    public const string Terms = "terms";
     public const string Stores = "stores";
     // Sales & Labour Work
     public const string LabourWorkOrders = "labour-work-orders";
@@ -223,6 +232,15 @@ public static class PageKeys
     // Accounts
     public const string JournalVouchers = "journal-vouchers";
     public const string Ledger = "ledger";
+    public const string ProfitAndLoss = "profit-and-loss";
+    public const string BalanceSheet = "balance-sheet";
+    public const string MasterUpload = "master-upload";
+    /// <summary>Accounts › Banking: our bank accounts and cash boxes.</summary>
+    public const string BankAccounts = "bank-accounts";
+    /// <summary>Accounts › Banking: an account's statement, transfers and reconciliation.</summary>
+    public const string BankTransactions = "bank-transactions";
+    /// <summary>Accounts › Payments: vendors' bills for services and expenses.</summary>
+    public const string ExpenseBills = "expense-bills";
     // Inspection (QC)
     public const string InProcessInspection = "in-process-inspection";
     public const string FinalInspection = "final-inspection";

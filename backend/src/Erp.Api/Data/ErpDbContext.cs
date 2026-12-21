@@ -52,6 +52,9 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options, ITenantContext
     public DbSet<HsnCode> HsnCodes => Set<HsnCode>();
     public DbSet<Material> Materials => Set<Material>();
     public DbSet<ManufacturingProcess> Processes => Set<ManufacturingProcess>();
+    public DbSet<Machine> Machines => Set<Machine>();
+    public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
+    public DbSet<StandardTerm> StandardTerms => Set<StandardTerm>();
     public DbSet<Bom> Boms => Set<Bom>();
     public DbSet<BomLine> BomLines => Set<BomLine>();
     public DbSet<BomOperation> BomOperations => Set<BomOperation>();
@@ -104,6 +107,18 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options, ITenantContext
     public DbSet<WorkOrderMaterial> WorkOrderMaterials => Set<WorkOrderMaterial>();
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
     public DbSet<SalesInvoiceLine> SalesInvoiceLines => Set<SalesInvoiceLine>();
+    // Paid plans, and the e-invoices / e-way bills they unlock (Domain/Billing.cs)
+    public DbSet<PlanPayment> PlanPayments => Set<PlanPayment>();
+    public DbSet<GspConnection> GspConnections => Set<GspConnection>();
+    public DbSet<GstDocument> GstDocuments => Set<GstDocument>();
+    public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
+    public DbSet<JournalVoucher> JournalVouchers => Set<JournalVoucher>();
+    public DbSet<JournalLine> JournalLines => Set<JournalLine>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<BankAllocation> BankAllocations => Set<BankAllocation>();
+    public DbSet<ExpenseBill> ExpenseBills => Set<ExpenseBill>();
+    public DbSet<ExpenseBillLine> ExpenseBillLines => Set<ExpenseBillLine>();
     public DbSet<PrintTemplate> PrintTemplates => Set<PrintTemplate>();
 
     protected override void OnModelCreating(ModelBuilder b)

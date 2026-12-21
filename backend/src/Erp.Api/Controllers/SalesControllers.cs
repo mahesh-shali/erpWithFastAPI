@@ -186,7 +186,7 @@ public class StockDetailsController(IStockDetailsService details) : ControllerBa
 public class SalesLookupsController(ErpDbContext db) : ControllerBase
 {
     [HttpGet("customers"), RequireAnyPage(PageKeys.CustomerPos, PageKeys.SalesInvoices, PageKeys.Customers, PageKeys.Quotations,
-        PageKeys.Enquiries, PageKeys.Leads, PageKeys.CreditNotes, PageKeys.LabourWorkOrders)]
+        PageKeys.Enquiries, PageKeys.Leads, PageKeys.CreditNotes, PageKeys.LabourWorkOrders, PageKeys.Receipts)]
     public async Task<IReadOnlyList<CustomerDto>> Customers(CancellationToken ct) =>
         await db.Customers.AsNoTracking().OrderBy(c => c.Name).Take(1000)
             .Select(c => new CustomerDto(c.Id, c.Name, c.Email, c.City, c.Country, c.Phone, c.ContactPerson, c.TaxId, c.Address,
@@ -219,7 +219,7 @@ public class CompanyController(ErpDbContext db, ITenantContext tenant) : Control
     [HttpGet]
     public async Task<CompanyDto> Get(CancellationToken ct) =>
         await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrganizationId)
-            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId)).SingleAsync(ct);
+            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId, o.City, o.PostalCode)).SingleAsync(ct);
 
     [HttpPut, Authorize(Roles = $"{Roles.SuperAdmin},{Roles.Admin}")]
     public async Task<CompanyDto> Update(UpdateCompanyRequest req, CancellationToken ct)
@@ -227,10 +227,13 @@ public class CompanyController(ErpDbContext db, ITenantContext tenant) : Control
         var o = await db.Organizations.SingleAsync(x => x.Id == tenant.OrganizationId, ct);
         static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         o.Name = req.Name.Trim();
-        (o.Address, o.State, o.Phone, o.Email, o.TaxId) = (Clean(req.Address), Clean(req.State), Clean(req.Phone), Clean(req.Email),
+        (o.Address, o.State, o.Phone, o.Email, o.TaxId) = (Clean(req.Address), IndianStates.Normalize(req.State), Clean(req.Phone), Clean(req.Email),
             Clean(req.TaxId)?.ToUpperInvariant());
+        // Left out (older clients don't know them) = unchanged; blank = cleared.
+        if (req.City is not null) o.City = Clean(req.City);
+        if (req.PostalCode is not null) o.PostalCode = Clean(req.PostalCode);
         await db.SaveChangesAsync(ct);
-        return new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId);
+        return new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId, o.City, o.PostalCode);
     }
 }
 

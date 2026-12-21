@@ -39,6 +39,7 @@ async function raiseAuthorizedPo(page: Page, type: 'Purchase' | 'Subcontract' = 
   await page.getByLabel('Freight').fill('100');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status')).toContainText('waits for authorisation');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('PO/');
   const number = (await page.getByRole('heading', { level: 1 }).innerText()).match(/PO\/\d{3}\/\d{4}-\d{2}/)![0];
 
   await page.goto('/planning/authorisation');
@@ -173,7 +174,7 @@ test.describe('screens (SuperAdmin)', () => {
     const accepted = page.getByRole('spinbutton', { name: /^Accepted / });
     await expect(accepted).toHaveValue('4');
     await accepted.fill('3');
-    await page.getByRole('textbox', { name: /^Reason / }).fill('Scratches');
+    await page.getByRole('combobox', { name: /^Reason / }).fill('Scratches');
     await page.getByRole('button', { name: 'Save inspection' }).click();
     await expect(page.getByRole('status')).toContainText('Inspection saved');
 
@@ -238,7 +239,7 @@ test.describe('screens (SuperAdmin)', () => {
     const grn = (await page.getByRole('heading', { level: 1 }).innerText()).match(/GRN\/\d{3}\/\d{4}-\d{2}/)![0];
     await page.getByRole('link', { name: 'Inspect' }).click();
     await page.getByRole('spinbutton', { name: /^Accepted / }).fill('3');
-    await page.getByRole('textbox', { name: /^Reason / }).fill('Cracked');
+    await page.getByRole('combobox', { name: /^Reason / }).fill('Cracked');
     await page.getByRole('button', { name: 'Save inspection' }).click();
     await expect(page.getByRole('status')).toContainText('Inspection saved');
 
@@ -441,6 +442,72 @@ test.describe('screens (SuperAdmin)', () => {
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Make obsolete' }).click();
     await expect(page.getByRole('status')).toContainText('obsolete');
+  });
+
+  test('General masters: a machine, a rejection reason and a payment term offered on a quotation; a state is normalized', async ({ page }) => {
+    const stamp = Date.now().toString().slice(-6);
+    const remove = async (text: string) => {
+      page.once('dialog', (d) => d.accept());
+      await page.getByRole('row', { name: new RegExp(text) }).getByRole('button', { name: 'Delete' }).click();
+      await expect(page.getByRole('row', { name: new RegExp(text) })).toHaveCount(0);
+    };
+    await page.goto('/maintenance/machines');
+    await page.getByRole('button', { name: 'Add machine' }).click();
+    await page.getByLabel('Machine no.').fill(`e2e-${stamp}`);
+    await page.getByLabel('Name', { exact: true }).fill('E2E lathe');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(`E2E-${stamp}`) })).toContainText('E2E lathe');
+    await remove(`E2E-${stamp}`);
+
+    await page.goto('/master/rejection-reasons');
+    await page.getByRole('button', { name: 'Add reason' }).click();
+    await page.getByRole('textbox', { name: 'Reason' }).fill(`E2E reason ${stamp}`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(`E2E reason ${stamp}`) })).toBeVisible();
+    await remove(`E2E reason ${stamp}`);
+
+    await page.goto('/master/terms');
+    await page.getByRole('button', { name: 'Add term' }).click();
+    await page.getByRole('textbox', { name: 'Term' }).fill(`E2E term ${stamp}`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(`E2E term ${stamp}`) })).toBeVisible();
+    await page.goto('/sales/quotations/new');
+    await expect(page.locator(`#payment-terms-list option[value="E2E term ${stamp}"]`)).toBeAttached();
+    await page.goto('/master/terms');
+    await remove(`E2E term ${stamp}`);
+
+    await page.goto('/master/customers');
+    await page.getByRole('button', { name: 'Add customer' }).click();
+    const f = page.getByRole('form', { name: 'Add customer' });
+    await f.getByLabel('Name', { exact: true }).fill(`E2E State ${stamp}`);
+    await f.getByLabel('State').fill('mh');
+    await f.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('searchbox', { name: 'Search' }).fill(`E2E State ${stamp}`);
+    await expect(page.getByRole('row', { name: new RegExp(`E2E State ${stamp}`) })).toContainText('Maharashtra');
+    await remove(`E2E State ${stamp}`);
+  });
+
+  test('Units of measure: add a unit, rename it, then delete it', async ({ page }) => {
+    const code = `U${Date.now().toString().slice(-6)}`;
+    const row = () => page.getByRole('table', { name: 'Units of measure' }).getByRole('row', { name: new RegExp(code, 'i') });
+    await page.goto('/master/uom');
+    await expect(page.getByRole('heading', { name: 'Units of measure' })).toBeVisible();
+    await page.getByRole('button', { name: 'Add unit' }).click();
+    const add = page.getByRole('form', { name: 'Add unit' });
+    await add.getByLabel('Code').fill(code);
+    await add.getByLabel('Name').fill('E2E unit');
+    await add.getByRole('button', { name: 'Save' }).click();
+    await expect(row()).toContainText('E2E unit');
+
+    await row().getByRole('button', { name: 'Edit' }).click();
+    const edit = page.getByRole('form', { name: 'Edit unit' });
+    await edit.getByLabel('Name').fill('E2E unit renamed');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(row()).toContainText('E2E unit renamed');
+
+    page.once('dialog', (d) => d.accept());
+    await row().getByRole('button', { name: 'Delete' }).click();
+    await expect(row()).toHaveCount(0);
   });
 
   test('Sales Orders: latest orders', async ({ page }) => {

@@ -62,7 +62,7 @@ public sealed class ProformaInvoiceService(ErpDbContext db, IStockPosting postin
         var toInvoice = await db.CustomerPoLines.AsNoTracking().Where(l => poLineIds.Contains(l.Id))
             .ToDictionaryAsync(l => l.Id, l => l.Quantity - l.InvoicedQty, ct);
         var company = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrganizationId)
-            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId)).SingleAsync(ct);
+            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId, o.City, o.PostalCode)).SingleAsync(ct);
         var createdBy = await db.Users.AsNoTracking().Where(u => u.Id == x.CreatedByUserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         var lines = x.Lines.OrderBy(l => l.LineNo).Select(l => new ProformaInvoiceLineDto(l.LineNo, l.CustomerPoLineId, l.ProductId,
             l.Product!.Sku, l.Product.Name, l.Product.Uom?.Code, l.HsnCode, l.Quantity, l.Rate, l.TaxRate, l.Amount, l.TaxAmount,
@@ -72,7 +72,7 @@ public sealed class ProformaInvoiceService(ErpDbContext db, IStockPosting postin
             x.CustomerPoId, x.CustomerPo!.Number, x.CustomerPo.CustomerPoNo, x.CustomerId, x.Customer!.Name,
             x.BillingName, x.BillingAddress, x.BillingTaxId, x.BillingState, x.PaymentTerms, x.Remarks,
             x.SubTotal, x.TaxTotal, x.RoundOff, x.GrandTotal, x.AdvancePercent, x.AdvanceAmount,
-            SalesInvoiceService.IsInterState(company.State, x.BillingState), AmountInWords.Rupees(x.GrandTotal),
+            SalesInvoiceService.IsInterState(company.State, x.BillingState, x.BillingCountry), AmountInWords.Rupees(x.GrandTotal),
             x.Lines.GroupBy(l => l.TaxRate).OrderBy(g => g.Key).Select(g => new TaxSummaryRow(g.Key, g.Sum(l => l.Amount), g.Sum(l => l.TaxAmount))).ToList(),
             company, createdBy, x.CreatedAt, x.SubmittedAt, x.CancelledAt, lines);
     }
@@ -179,6 +179,7 @@ public sealed class ProformaInvoiceService(ErpDbContext db, IStockPosting postin
         x.BillingAddress = SalesInvoiceService.PostalAddress(c);
         x.BillingTaxId = c.TaxId;
         x.BillingState = c.State;
+        x.BillingCountry = c.Country;
     }
 
     private sealed record Validated(CustomerPo Po, Dictionary<Guid, CustomerPoLine> PoLines);

@@ -76,20 +76,21 @@ public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, 
         var company = await CompanyAsync(ct);
         var entity = await LoadAsync(id, ct);
         var dto = ToDto(entity, company.State);
+        var (irn, ewb) = await GstDocumentService.LatestAsync(db, id, ct);
         var issued = entity.Status != DocStatus.Draft;
         var choice = await templates.ChooseAsync(PageKeys.SalesInvoices, format, issued, issued ? entity.PrintTemplateId : null, ct);
-        if (choice.Template is not { } template) return new InvoicePrintDto(company, dto, null, null, choice.Formats);
+        if (choice.Template is not { } template) return new InvoicePrintDto(company, dto, null, null, choice.Formats, irn, ewb);
         try
         {
             var r = PrintTemplateRenderer.Render(template.Body, PrintTemplateRenderer.InvoiceModel(company, dto));
             return new InvoicePrintDto(company, dto, new RenderedTemplateDto(template.Id, template.Name, template.Version, r.Html, r.Css),
-                null, choice.Formats);
+                null, choice.Formats, irn, ewb);
         }
         catch (DomainException e)
         {
             return new InvoicePrintDto(company, dto, null,
                 $"Template \"{template.Name}\" (version {template.Version}) could not be used: {e.Message} Printed with the built-in layout.",
-                choice.Formats);
+                choice.Formats, irn, ewb);
         }
     }
 
@@ -225,9 +226,14 @@ public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, 
         {
             var inv = await db.LockAsync<SalesInvoice>("sales_invoices", id, "Invoice not found.", ct);
             if (inv.Status != DocStatus.Submitted) throw new DomainException("Only submitted invoices can be cancelled.");
+            await db.EnsureNotSettledAsync(SettlementKind.SalesInvoice, id, ct);
             var credit = await db.CreditNotes.AsNoTracking()
                 .Where(c => c.Status != DocStatus.Cancelled && c.Lines.Any(l => l.SalesInvoiceId == id)).Select(c => c.Number).FirstOrDefaultAsync(ct);
             if (credit is not null) throw new DomainException($"Credit note {credit} is raised on this invoice: cancel or delete it first.");
+            var gst = await db.GstDocuments.AsNoTracking()
+                .Where(d => d.SalesInvoiceId == id && GstDocumentStatus.Live.Contains(d.Status)).Select(d => d.Kind).ToListAsync(ct);
+            if (gst.Count > 0)
+                throw new DomainException($"Cancel the {string.Join(" and the ", gst.OrderDescending().Select(k => k.ToLowerInvariant()))} first (within 24 hours); after that, raise a credit note.");
             await db.Entry(inv).Collection(x => x.Lines).LoadAsync(ct);
 
             if (inv.CustomerPoId is { } poId)
@@ -440,6 +446,7 @@ public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, 
         inv.BillingAddress = PostalAddress(c);
         inv.BillingTaxId = c.TaxId;
         inv.BillingState = c.State;
+        inv.BillingCountry = c.Country;
     }
 
     /// <summary>The customer's address as printed: street, "city PIN", state, country, one per line (null if none).</summary>
@@ -458,18 +465,21 @@ public sealed class SalesInvoiceService(ErpDbContext db, IStockPosting posting, 
 
     private async Task<CompanyDto> CompanyAsync(CancellationToken ct) =>
         await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrganizationId)
-            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId)).SingleAsync(ct);
+            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId, o.City, o.PostalCode)).SingleAsync(ct);
 
-    /// <summary>Different states (both known) = inter-state supply: IGST. Otherwise CGST + SGST.</summary>
-    public static bool IsInterState(string? companyState, string? customerState) =>
-        !string.IsNullOrWhiteSpace(companyState) && !string.IsNullOrWhiteSpace(customerState)
-        && !string.Equals(companyState.Trim(), customerState.Trim(), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Different states (both known) = inter-state supply: IGST. Otherwise CGST + SGST. The party's country decides whether its
+    /// state is read as an Indian one, so a foreign "GA" (Georgia) or "TN" (Tennessee) never becomes Goa or Tamil Nadu.
+    /// </summary>
+    public static bool IsInterState(string? companyState, string? partyState, string? partyCountry) =>
+        IndianStates.Normalize(companyState) is { } company && IndianStates.Normalize(partyState, partyCountry) is { } party
+        && !string.Equals(company, party, StringComparison.OrdinalIgnoreCase);
 
     private static SalesInvoiceDto ToDto(SalesInvoice i, string? companyState) => new(i.Id, i.Number, i.Status, i.InvoiceDate, i.DueDate,
         i.CustomerId, i.Customer!.Name, i.CustomerPoId, i.CustomerPo?.Number, i.CustomerPo?.CustomerPoNo,
         i.StoreId, i.Store!.Name, i.BillingName, i.BillingAddress, i.BillingTaxId, i.BillingState, i.ShippingAddress, i.Remarks,
         i.SubTotal, i.DiscountTotal, i.TaxTotal, i.RoundOff, i.GrandTotal, i.CostOfGoods,
-        i.InvoiceType == InvoiceType.Export || IsInterState(companyState, i.BillingState), AmountInWords.Rupees(i.GrandTotal),
+        i.InvoiceType == InvoiceType.Export || IsInterState(companyState, i.BillingState, i.BillingCountry), AmountInWords.Rupees(i.GrandTotal),
         i.Lines.GroupBy(l => l.TaxRate).OrderBy(g => g.Key).Select(g => new TaxSummaryRow(g.Key, g.Sum(l => l.Amount), g.Sum(l => l.TaxAmount))).ToList(),
         i.CreatedAt, i.SubmittedAt, i.CancelledAt,
         i.Lines.OrderBy(l => l.LineNo).Select(l => new SalesInvoiceLineDto(l.LineNo, l.ProductId, l.Product!.Sku, l.Product.Name,

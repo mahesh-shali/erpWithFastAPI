@@ -66,8 +66,8 @@ Status: ✅ done · 🟡 partly done · ⬜ not started · ⏸ deliberately defe
 | Item | Status | Notes |
 |---|---|---|
 | Category, HSN/SAC, Material, Process, BOM, Factors, Grouping, Item Price Update | 🟡 | Done: Categories (65), HSN / SAC (66), Materials (67), Processes (68), BOM (page `bill-of-materials`, id 36) + Fill from BOM on work orders. Open: Factors, Grouping, Item Price Update (meaning to confirm with the user) |
-| Machine, Terms & Conditions, States, Rejection reasons, Master Excel upload | ⬜ | |
-| Account masters: Expense / Income heads, Bank, Currency + daily rate, Project Type, Cost Centre | 🟡 | Currency + daily rate done (Master › General › Currencies, session 8) |
+| Machine, Terms & Conditions, States, Rejection reasons, Master Excel upload | ✅ | Machine Register (41), Terms & Conditions (70), Rejection Reasons (71); States = fixed GST list; Excel Upload (79): items, customers, vendors, HSN / SAC, materials, processes, machines |
+| Account masters: Expense / Income heads, Bank, Currency + daily rate, Project Type, Cost Centre | 🟡 | Currency + daily rate (session 8) and Bank (Accounts › Bank Accounts, session 16) done; heads are typed text with suggestions |
 | Company details (exists as Settings › Company) | ✅ | |
 
 ### Phase 4: planning and production
@@ -89,19 +89,73 @@ Status: ✅ done · 🟡 partly done · ⬜ not started · ⏸ deliberately defe
 | Item | Status | Notes |
 |---|---|---|
 | Inspection master, Defects master, Final Inspection (printable) | ⬜ | pages 21, 39, 40 |
-| Machine register, PM schedule, Breakdown, Gauge calibration | ⬜ | pages 41–43 |
+| Machine register, PM schedule, Breakdown, Gauge calibration | 🟡 | Machine register (41) done in Phase 3; pages 42, 43 open |
 | Employees, Leave (approval), Attendance (Excel import), Salary, Staff loan | ⬜ | pages 22, 23, 44, 45 |
-| Payments, Receipts, Advance adjustment, Service bills, Bank transactions | ⬜ | pages 18, 19 |
+| Paid plans (Free / Pro / Pro Max, Razorpay); e-invoice and e-way bill | ✅ | `BillingService`, `GstDocumentService` |
+| GSTR-1 (JSON for the portal), Tally upload (ledgers and vouchers XML) | ✅ | pages 72, 73; `Gstr1Service`, `TallyService`; not yet tried on the real portal / Tally |
+| Payments, Receipts, Advance adjustment, Service bills, Bank transactions | ✅ | pages 18, 19, 74 (accounts), 75 (statement), 76 (expense bills); `BankingService`, `ExpenseBillService` |
+| Journal Vouchers, own ledgers | ✅ | page 37; `JournalService`; no ledger settles an invoice from here |
+| Profit & Loss, Balance Sheet | ✅ | pages 77, 78; `FinancialStatementService`, `StockValues` |
+| General Ledger (trial balance, ledger statements) | ✅ | page 38; `GeneralLedgerService` over `AccountingBooks`, shared with the Tally file |
 
 ### Phase 7: dashboard, reports, tools
 | Item | Status | Notes |
 |---|---|---|
 | Dashboard tabs (Sales, Purchase, Subcontract, Job card, Inventory, Finance), period filter, CSV export | 🟡 | Overview + Analytics exist |
-| Reports: track, pending, GST (GSTR-1, ITC-04, HSN summary), P&L, TDS, vendor rating | ⬜ | |
+| Reports: track, pending, GST (GSTR-1, ITC-04, HSN summary), TDS, vendor rating | ⬜ | |
 | List-screen extras on every document: column chooser, page size 10/20/50, export with date range | ⬜ | |
-| Global instant search, Document Control (QMS), Excel import templates | ⬜ | |
+| Global instant search, Document Control (QMS), Excel import templates for documents (masters: done, page 79) | ⬜ | |
 
 ## Where we left off
+
+**2026-12-21 (session 17)**: **Review fixes before committing** (migration `FreezePartyCountryOnDocuments`; no new screens). Four project agents
+(`.claude/agents/`: code-reviewer, test-runner, e2e-checker, project-guardian) checked the branch; fixed what they found:
+- **Tax split frozen on issued documents**: sales, labour and proforma invoices keep `billing_country`; purchase bills, debit notes and expense bills keep
+  `vendor_state` + `vendor_country` (copied on save and on submit, backfilled from today's parties). Editing a customer or vendor no longer changes
+  filed GSTR-1s, Tally files or the ledger. Purchase orders still read the vendor's live details (not in the books).
+- **What's owed never goes below zero**: a credit / debit note on a document with receipts / payments may take off only what it still owes
+  (`Settlements.EnsureNoteFitsAsync`); the user moves the rest of the receipt to an advance first. Decision to confirm with the user: refusing, rather than
+  turning the excess into an advance automatically.
+- Simulated payments show no payment page link (the desktop app opens only https links); the inspection screen no longer loses typed figures to a late load;
+  preview samples use the India date; `AI_TIMEOUT_SECONDS` documented; `*.log` ignored; line-ending churn undone; Units of measure got its e2e journey.
+- **Open**: EF Core packages on two versions (8.0.10 / 8.0.11, MSB3277 warnings, as on main); `reader.py` and `.vscode/launch.json` untracked, keep or drop is
+  the user's call; `frontend/tsconfig.tsbuildinfo` is tracked build output. Nothing committed yet.
+
+**2026-12-17 (session 16)**: **Paid plans, E-Invoice and E-Way Bill buttons** (migration `AddPlansAndGstDocuments`; Settings › Plan & billing), decided
+with the user: Razorpay, live API through a GSP (ClearTax), 30-day plans at ₹999 / ₹2,499 (placeholder prices), these two buttons first.
+- Paid for Pro and Pro Max on Razorpay's real test page (test keys, Netbanking) on 2026-12-17; the webhook and live keys are untried, and so is the **ClearTax sandbox**. Do that before selling.
+- **Test mode** box in Settings › Plan & billing with *Back to Free*; keys come from `.env` (README § Plans and payments).
+- Not done: a GST invoice for the plan fee itself, refunds, automatic renewal, reminders before a plan ends, IRN fields as print template variables
+  (they are printed above every layout instead), port and country codes on export e-invoices, updating the vehicle or extending an e-way bill.
+- **GSTR-1 and Tally upload** done too (migration `AddGstr1AndTallyPages`, README § GSTR-1 and Tally upload), so both Pro options and the second half of
+  Pro Max are on sale. Dummy data: `gst@demo.com`. **Not yet tried on the GST portal / Offline Tool or in a real Tally**: do that before selling.
+  Not done: amendments of filed months, locking a filed month, own ledger names for Tally, delivery challans in table 13.
+- **Bank transactions** done (migration `AddBanking`, README § Accounts), so all of Pro Max is on sale. Dummy data on `gst@demo.com`. Decisions: it records
+  money and never moves it; no drafts; recording needs the plan, reading and cancelling don't; *Rejection* debit notes don't reduce a bill.
+  Not done: bank statement import, TDS reports, exchange differences as their own entry, customer refunds.
+- **Receipts, payments, transfers and expense bills in the Tally file** done (no migration; README § GSTR-1 and Tally upload).
+- **General Ledger** done (migration `ImplementGeneralLedger`: only switches the page on). Also corrected in the Tally file: debit notes for rejected goods
+  are left out, and capital and loans are no longer income. It reads all documents up to the end date on every request; if that gets slow for a large
+  organization, store yearly closing balances. Not done: print layout.
+- **Journal Vouchers** done (migration `AddJournalVouchers`), with the organization's own ledgers. Not done: closing a year against changes, recurring vouchers, print.
+- **Profit & Loss and Balance Sheet** done (migration `AddFinancialStatements`, README § Accounts). Decisions: periodic method; stock put in without a purchase is
+  capital, not profit; unbilled receipts are accrued; undelivered challans and subcontract material stay in stock. Known limits: no comparison with the year before,
+  no Schedule III layout, print or cash flow statement; material left at a subcontractor when a P.O. is short closed is written off on every date, as the closing day isn't stored.
+- **Master Excel upload** (migration `AddMasterUpload`, page `master-upload`, id 79, `/master/excel-upload`, `MasterUploadService`, `MasterSheet(s).cs`,
+  `UploadWorkbook.cs` with ClosedXML, `ExcelUploadPage.tsx`): seven masters, checked first, all rows or none. Not covered: units, stores, categories
+  (made by the items), terms, rejection reasons, BOMs and the quantities of existing stock.
+- **Next:** the other account masters; closing a year against changes.
+
+**2026-12-16 (session 15)**: **Machine Register, Terms & Conditions, Rejection Reasons, States** (migration
+`AddMachinesTermsRejectionReasons`; Factors / Grouping / Item Price Update skipped, they still wait for the user, see session 10).
+- **Machine Register** sits on the existing page 41 (Maintenance), so Phase 6's register is done too; breakdowns, PM and job cards
+  should point at `machines`.
+- **Decision: States is a fixed list, not a master** (`Domain/IndianStates.cs`). The state was free text and an "MH" customer of a
+  "Maharashtra" company was charged IGST. Short forms, GST codes and old names are saved as the official name; existing rows are
+  matched when compared, so reprints of such documents now show CGST + SGST (totals unchanged).
+- Terms are payment / delivery lines of 200 characters, the fields documents already have. Not done: long general conditions (no
+  purchase order or quotation print exists to show them), AI access, a GSTIN / state mismatch warning.
+- **Next:** Master Excel upload, then the account masters (expense / income heads, bank, project type, cost centre).
 
 **2026-12-16 (session 14)**: **Active Sessions** (Master › Users › Active Sessions, page 69, migration `AddActiveSessionsPage`): end one
 session, all of a user's, or everyone's; open chat streams of an ended session close too. **Next** is unchanged (session 10).

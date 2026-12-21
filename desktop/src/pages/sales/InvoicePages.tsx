@@ -8,6 +8,8 @@ import { usePermissions } from '../../auth/PermissionsContext';
 import { PrintFormatPicker, useRequestedFormat } from '../../components/PrintFormatPicker';
 import { TemplateView } from '../../components/TemplateView';
 import { errorText, fmtDate, inr, num, today } from '../inventory/format';
+import { InvoiceGstPanel, PrintedGstDetails } from './InvoiceGst';
+import { DocumentMoney } from '../accounts/DocumentMoney';
 import { CREDIT_NOTE_ROUTE, DC_ROUTE, DocPill, INVOICE_ROUTE, PO_ROUTE, Pager, useDocAction, useSalesLookups } from './shared';
 
 const PAGE = 'sales-invoices';
@@ -274,6 +276,8 @@ export function SalesInvoicePage() {
       </div>
       {(error || lookupError) && <p role="alert" className="error">{error ?? lookupError}</p>}
       {notice && <p role="status" className="ok">{notice}</p>}
+      {inv && <InvoiceGstPanel key={inv.id} invoice={inv} />}
+      {inv?.status === 'Submitted' && <DocumentMoney kind="sales-invoice" id={inv.id} partyId={inv.customerId} />}
 
       <form className="card" onSubmit={save} aria-label="Sales invoice">
         <fieldset disabled={!editable || busy} className="form-grid">
@@ -480,6 +484,7 @@ export function InvoicePrintPage() {
       <div className="print-page">
         {toolbar}
         <article className="invoice invoice-custom" aria-label="Tax invoice">
+          <PrintedGstDetails eInvoice={data.eInvoice} eWayBill={data.eWayBill} />
           <TemplateView html={template.html} css={template.css} label={`${inv.number} (${template.name})`} />
         </article>
       </div>
@@ -511,6 +516,7 @@ export function InvoicePrintPage() {
             </dl>
           </div>
         </header>
+        <PrintedGstDetails eInvoice={data.eInvoice} eWayBill={data.eWayBill} />
         <section className="invoice-parties">
           <div>
             <h3>Bill to</h3>

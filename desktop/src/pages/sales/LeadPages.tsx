@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Lead, type LeadSummary, type PagedResult, type UpsertLead } from '../../api/client';
+import { IndianStateList, STATE_LIST_ID } from '../../components/IndianStates';
 import { usePermissions } from '../../auth/PermissionsContext';
 import { errorText, fmtDate, today } from '../inventory/format';
 import { DocPill, ENQUIRY_ROUTE, LEAD_ROUTE, Pager, useDocAction, useSalesLookups } from './shared';
@@ -178,7 +179,7 @@ export function LeadPage() {
           <label>Phone<input maxLength={30} value={form.phone} onChange={set('phone')} /></label>
           <label>Email<input type="email" maxLength={320} value={form.email} onChange={set('email')} /></label>
           <label>City<input maxLength={100} value={form.city} onChange={set('city')} /></label>
-          <label>State<input maxLength={100} value={form.state} onChange={set('state')} /></label>
+          <label>State<input maxLength={100} list={STATE_LIST_ID} value={form.state} onChange={set('state')} /><IndianStateList /></label>
           <label>Source
             <input list="lead-sources" maxLength={50} value={form.source} onChange={set('source')} />
             <datalist id="lead-sources">{SOURCES.map((s) => <option key={s} value={s} />)}</datalist>

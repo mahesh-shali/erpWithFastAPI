@@ -3,14 +3,17 @@ using System.ComponentModel.DataAnnotations;
 namespace Erp.Api.Contracts;
 
 // ---------- Company (Settings > Company; printed on invoices) ----------
-public record CompanyDto(string Name, string? Address, string? State, string? Phone, string? Email, string? TaxId);
+public record CompanyDto(string Name, string? Address, string? State, string? Phone, string? Email, string? TaxId,
+    string? City = null, string? PostalCode = null);
 public record UpdateCompanyRequest(
     [Required, MaxLength(200)] string Name,
     [MaxLength(500)] string? Address,
     [MaxLength(100)] string? State,
     [MaxLength(30)] string? Phone,
     [EmailAddress, MaxLength(320)] string? Email,
-    [MaxLength(20)] string? TaxId);
+    [MaxLength(20)] string? TaxId,
+    [MaxLength(50)] string? City = null,
+    [RegularExpression(@"^([1-9]\d{5})?$", ErrorMessage = "PIN code has 6 digits.")] string? PostalCode = null);
 
 // ---------- Sales quotations ----------
 /// <param name="TaxRate">Null = the item's GST rate.</param>
@@ -169,7 +172,8 @@ public record SalesInvoiceSummaryDto(Guid Id, string Number, string Status, Date
 /// Formats = what the screen's format picker offers (built-in first).
 /// </summary>
 public record InvoicePrintDto(CompanyDto Company, SalesInvoiceDto Invoice, RenderedTemplateDto? Template = null,
-    string? TemplateWarning = null, IReadOnlyList<PrintFormatDto>? Formats = null);
+    string? TemplateWarning = null, IReadOnlyList<PrintFormatDto>? Formats = null,
+    GstDocumentDto? EInvoice = null, GstDocumentDto? EWayBill = null);
 
 /// <summary>
 /// A Customer P.O. or Work Order print: always rendered on the server (the built-in layout is the starter template).

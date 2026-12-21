@@ -55,6 +55,19 @@ if [ ! -x "ai-service/$PY" ]; then
 fi
 [ -d frontend/node_modules ] || { log "Installing frontend packages"; (cd frontend && npm install); }
 
+# Plan payments: the RAZORPAY_* (and APP_URL) lines of .env. Without keys, or with SIMULATE_PAYMENTS=1 (the e2e tests need it),
+# payments are simulated.
+for k in RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET APP_URL; do
+  v=""
+  [ -n "${SIMULATE_PAYMENTS:-}" ] || v=$({ grep -E "^$k=" .env || true; } | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//')
+  export "$k=$v"
+done
+case "$RAZORPAY_KEY_ID" in
+  "") log "Plan payments: simulated" ;;
+  rzp_test_*) log "Plan payments: Razorpay TEST mode (no money moves)" ;;
+  *) die "RAZORPAY_KEY_ID in .env is not a test key. Development must not take real money." ;;
+esac
+
 # ---------- app processes ----------
 PID_DIR=$(mktemp -d)
 run() { # run <name> <color> <dir> <command...>: output prefixed with [name]

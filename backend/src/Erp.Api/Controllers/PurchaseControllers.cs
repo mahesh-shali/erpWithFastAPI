@@ -286,7 +286,8 @@ public class ApprovalsController(IApprovalService approvals) : ControllerBase
 public class PurchaseLookupsController(ErpDbContext db) : ControllerBase
 {
     /// <summary>Vendors for the order form's picker (name, state for the GST split, GSTIN, payment terms).</summary>
-    [HttpGet("vendors"), RequireAnyPage(PageKeys.PurchaseOrders, PageKeys.Vendors, PageKeys.PurchaseBills, PageKeys.DebitNotes)]
+    [HttpGet("vendors"), RequireAnyPage(PageKeys.PurchaseOrders, PageKeys.Vendors, PageKeys.PurchaseBills, PageKeys.DebitNotes, PageKeys.Payments,
+        PageKeys.ExpenseBills)]
     public async Task<IReadOnlyList<VendorDto>> Vendors(CancellationToken ct) =>
         await db.Vendors.AsNoTracking().OrderBy(v => v.Name).Take(1000)
             .Select(v => new VendorDto(v.Id, v.Name, v.ContactPerson, v.Email, v.Phone, v.TaxId, v.Pan, v.Address, v.City, v.State,

@@ -62,10 +62,25 @@ public class SalesRulesTests
     [InlineData("Maharashtra", "Maharashtra", false)]
     [InlineData("Maharashtra", " maharashtra ", false)]
     [InlineData("Maharashtra", "Karnataka", true)]
+    [InlineData("Maharashtra", "MH", false)]   // saved before states were normalized
+    [InlineData("27", "Maharashtra", false)]
+    [InlineData("MH", "KA", true)]
     [InlineData(null, "Karnataka", false)]     // company state unknown: treat as within the state
     [InlineData("Maharashtra", null, false)]
-    public void Different_states_mean_igst(string? company, string? customer, bool inter) =>
-        SalesInvoiceService.IsInterState(company, customer).Should().Be(inter);
+    public void Different_states_mean_igst(string? company, string? customer, bool inter)
+    {
+        SalesInvoiceService.IsInterState(company, customer, null).Should().Be(inter);
+        SalesInvoiceService.IsInterState(company, customer, "India").Should().Be(inter);
+    }
+
+    [Theory]
+    [InlineData("Tamil Nadu", "TN", "USA", true)]      // Tennessee, not Tamil Nadu
+    [InlineData("Goa", "GA", "United States", true)]   // Georgia, not Goa
+    [InlineData("Tamil Nadu", "TN", "india", false)]
+    [InlineData("Tamil Nadu", "TN", " IN ", false)]
+    [InlineData("Tamil Nadu", null, "USA", false)]     // no state: as before, treated as within the state
+    public void A_foreign_party_state_is_never_read_as_an_indian_one(string company, string? state, string country, bool inter) =>
+        SalesInvoiceService.IsInterState(company, state, country).Should().Be(inter);
 
     [Theory]
     [InlineData(-1, 0, "Short")]

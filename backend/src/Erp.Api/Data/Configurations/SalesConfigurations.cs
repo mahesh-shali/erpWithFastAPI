@@ -168,6 +168,7 @@ public sealed class SalesInvoiceConfiguration : IEntityTypeConfiguration<SalesIn
         e.Property(x => x.BillingAddress).HasMaxLength(800);
         e.Property(x => x.BillingTaxId).HasMaxLength(20);
         e.Property(x => x.BillingState).HasMaxLength(100);
+        e.Property(x => x.BillingCountry).HasMaxLength(100);
         e.Property(x => x.ShippingAddress).HasMaxLength(800);
         e.Property(x => x.Remarks).HasMaxLength(500);
         foreach (var p in new[] { nameof(SalesInvoice.SubTotal), nameof(SalesInvoice.DiscountTotal), nameof(SalesInvoice.TaxTotal),

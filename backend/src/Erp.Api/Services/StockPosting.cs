@@ -78,6 +78,11 @@ public interface IStockPosting
     /// Throws DomainException if any store would go below zero.
     /// </summary>
     Task<IReadOnlyList<PostedMovement>> PostAsync(IReadOnlyList<StockMovement> movements, Voucher voucher, CancellationToken ct);
+    /// <summary>
+    /// Opening stock of items added in the same, still open transaction (Excel Upload): nobody else can see them yet, so there is
+    /// nothing to lock and thousands go in with one save. One ledger row per item, like an item made on its own screen.
+    /// </summary>
+    Task PostNewItemsAsync(IReadOnlyList<(Product Item, int Quantity, decimal Rate)> items, Guid storeId, CancellationToken ct);
     /// <summary>Next number for a document prefix, e.g. ("SE") -> "SE-00001". Call inside the document's transaction.</summary>
     Task<string> NextNumberAsync(string prefix, CancellationToken ct);
     /// <summary>
@@ -196,6 +201,31 @@ public sealed class StockPosting(ErpDbContext db, ITenantContext tenant, TimePro
                     .ExecuteUpdateAsync(s => s.SetProperty(p => p.StockQuantity, p => p.StockQuantity + change), ct);
             }
         return posted;
+    }
+
+    public async Task PostNewItemsAsync(IReadOnlyList<(Product Item, int Quantity, decimal Rate)> items, Guid storeId, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Stock must be posted inside a transaction.");
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = clock.BusinessDate();
+        foreach (var (item, quantity, rate) in items)
+        {
+            var v = Valuation.Apply(0, 0, 0, quantity, rate);
+            item.StockQuantity = quantity;
+            db.StockBalances.Add(new StockBalance
+            {
+                OrganizationId = Org, ProductId = item.Id, StoreId = storeId, Quantity = v.QtyAfter, ValuationRate = v.ValuationRate, StockValue = v.ValueAfter, UpdatedAt = now,
+            });
+            db.StockLedger.Add(new StockLedgerEntry
+            {
+                ProductId = item.Id, StoreId = storeId, PostingDate = today, PostedAt = now,
+                QtyChange = quantity, QtyAfter = v.QtyAfter, Rate = v.Rate, ValuationRate = v.ValuationRate,
+                ValueChange = v.ValueChange, ValueAfter = v.ValueAfter,
+                VoucherType = VoucherType.Opening, VoucherId = item.Id, VoucherNo = item.Sku,
+            });
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<string> NextFyNumberAsync(string prefix, DateOnly documentDate, CancellationToken ct)

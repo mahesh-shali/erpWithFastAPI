@@ -301,7 +301,7 @@ public static class PrintTemplateRenderer
     /// <summary>A realistic invoice for previews when no real invoice is chosen.</summary>
     public static (CompanyDto Company, SalesInvoiceDto Invoice) Sample(CompanyDto company)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.BusinessDate();   // India's date, as on real documents
         var lines = new List<SalesInvoiceLineDto>
         {
             new(1, Guid.Empty, "FG-1001", "Ball valve 2\" forged brass", "NOS", "8481", null, 10, 1250m, 0m, 12500m, 18m, 2250m, 14750m, 0m, 0),
@@ -313,7 +313,7 @@ public static class PrintTemplateRenderer
         var inv = new SalesInvoiceDto(Guid.Empty, "SI-00042", "Submitted", today, today.AddDays(30), Guid.Empty, "Sample Customer Pvt Ltd",
             Guid.Empty, "CPO-00017", "PO/2026/0815", Guid.Empty, "Main Store", "Sample Customer Pvt Ltd",
             "Plot 7, MIDC Industrial Area\nPune 411019\nMaharashtra\nIndia", "27ABCDE1234F1Z5", "Maharashtra", null, "Thank you for your business.",
-            sub, disc, tax, roundOff, grand, 0m, SalesInvoiceService.IsInterState(company.State, "Maharashtra"),
+            sub, disc, tax, roundOff, grand, 0m, SalesInvoiceService.IsInterState(company.State, "Maharashtra", "India"),
             AmountInWords.Rupees(grand), [new TaxSummaryRow(12m, 900m, 108m), new TaxSummaryRow(18m, 24660m, 4438.80m)],
             DateTime.UtcNow, DateTime.UtcNow, null, lines);
         return (SampleCompany(company), inv);
@@ -328,7 +328,7 @@ public static class PrintTemplateRenderer
     /// <summary>A realistic Customer P.O. for previews when no real one is chosen.</summary>
     public static (CompanyDto Company, PrintPartyDto Customer, CustomerPoDto Po) SampleCustomerPo(CompanyDto company)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.BusinessDate();   // India's date, as on real documents
         var lines = new List<CustomerPoLineDto>
         {
             new(Guid.Empty, 1, Guid.Empty, "FG-1001", "Ball valve 2\" forged brass", "NOS", "8481", 10, 1250m, 18m, 12500m, 2250m, 10, 4, 0, 6, 0),
@@ -344,7 +344,7 @@ public static class PrintTemplateRenderer
     /// <summary>A realistic work order for previews when no real one is chosen.</summary>
     public static (CompanyDto Company, WorkOrderDto WorkOrder) SampleWorkOrder(CompanyDto company)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = TimeProvider.System.BusinessDate();   // India's date, as on real documents
         var materials = new List<WorkOrderMaterialDto>
         {
             new(Guid.Empty, "RM-0101", "Brass bar 50 mm", "KG", 18, 520m, 9360m, 0),

@@ -56,10 +56,12 @@ public static class DefaultPermissions
         G(502, 5, "production-work-orders", "Work Orders", 20),
         G(503, 5, "production-shop-floor", "Shop Floor", 30),
         G(504, 5, "production-engineering", "Engineering", 40),
+        G(605, 6, "accounts-banking", "Banking", 5),
         G(601, 6, "cash-flow-receipts", "Receipts", 10),
         G(602, 6, "cash-flow-payments", "Payments", 20),
         G(603, 6, "accounts-vouchers", "Vouchers", 30),
         G(604, 6, "accounts-ledgers", "Ledgers", 40),
+        G(606, 6, "accounts-statements", "Financial Statements", 50),
         G(701, 7, "inspection-incoming", "Incoming", 10),
         G(703, 7, "inspection-in-process", "In-Process", 15),
         G(702, 7, "inspection-quality", "Quality", 20),
@@ -76,6 +78,7 @@ public static class DefaultPermissions
         G(902, 9, "reports-inventory", "Inventory", 20),
         G(903, 9, "reports-production", "Production", 30),
         G(904, 9, "reports-purchase", "Purchase", 40),
+        G(906, 9, "reports-gst", "GST & Tally", 50),
     ];
 
     // ---------------- Level 3: pages ----------------
@@ -105,8 +108,11 @@ public static class DefaultPermissions
         P(67, PageKeys.Materials,        "Materials",           "/master/materials",          108, 10),
         P(68, PageKeys.Processes,        "Processes",           "/master/processes",          108, 20),
         P(9,  PageKeys.MasterPages,      "Pages",               "/master/pages",              105, 10),
+        P(79, PageKeys.MasterUpload,     "Excel Upload",        "/master/excel-upload",       107, 5),
         P(62, PageKeys.Currencies,         "Currencies",           "/master/currencies",          107, 20),
         P(60, PageKeys.Checklists,       "Checklists",          "/master/checklists",         107, 10),
+        P(70, PageKeys.Terms,            "Terms & Conditions",  "/master/terms",              107, 30),
+        P(71, PageKeys.RejectionReasons, "Rejection Reasons",   "/master/rejection-reasons",  107, 40),
         // Sales & Labour Work
         P(58, PageKeys.Leads,              "Leads",                "/sales/leads",                301, 1),
         P(59, PageKeys.Enquiries,          "Customer Enquiries",   "/sales/enquiries",            301, 2),
@@ -141,17 +147,22 @@ public static class DefaultPermissions
         P(52, PageKeys.StockDetails,     "Stock Details",       "/inventory/stock-details",   201, 20),
         P(12, PageKeys.StockAddition,    "Stock Entries",       "/inventory/stock-addition",  202, 10),
         // Accounts
-        P(18, PageKeys.Receipts,         "Receipts",            "/cash-flow/receipts",        601, 10, implemented: false),
-        P(19, PageKeys.Payments,         "Payments",            "/cash-flow/payments",        602, 10, implemented: false),
-        P(37, PageKeys.JournalVouchers,  "Journal Vouchers",    "/accounts/journal-vouchers", 603, 10, implemented: false),
-        P(38, PageKeys.Ledger,           "General Ledger",      "/accounts/ledger",           604, 10, implemented: false),
+        P(18, PageKeys.Receipts,         "Receipts",            "/cash-flow/receipts",        601, 10),
+        P(19, PageKeys.Payments,         "Payments",            "/cash-flow/payments",        602, 10),
+        P(74, PageKeys.BankAccounts,     "Bank Accounts",       "/accounts/bank-accounts",     605, 10),
+        P(75, PageKeys.BankTransactions, "Bank Transactions",   "/accounts/bank-transactions", 605, 20),
+        P(76, PageKeys.ExpenseBills,     "Expense Bills",       "/accounts/expense-bills",     602, 5),
+        P(37, PageKeys.JournalVouchers,  "Journal Vouchers",    "/accounts/journal-vouchers", 603, 10),
+        P(38, PageKeys.Ledger,           "General Ledger",      "/accounts/ledger",           604, 10),
+        P(77, PageKeys.ProfitAndLoss,    "Profit & Loss",       "/accounts/profit-and-loss",  606, 10),
+        P(78, PageKeys.BalanceSheet,     "Balance Sheet",       "/accounts/balance-sheet",    606, 20),
         // Inspection (QC)
         P(20, PageKeys.IncomingInspection,  "Incoming Inspection",   "/inspection/incoming",   701, 10),
         P(39, PageKeys.InProcessInspection, "In-Process Inspection", "/inspection/in-process", 703, 10, implemented: false),
         P(21, PageKeys.QualityChecks,       "Quality Checks",        "/inspection/quality",    702, 10, implemented: false),
         P(40, PageKeys.FinalInspection,     "Final Inspection",      "/inspection/final",      704, 10, implemented: false),
         // Maintenance
-        P(41, PageKeys.Machines,              "Machine Register", "/maintenance/machines",   1101, 10, implemented: false),
+        P(41, PageKeys.Machines,              "Machine Register", "/maintenance/machines",   1101, 10),
         P(42, PageKeys.PreventiveMaintenance, "PM Schedule",      "/maintenance/preventive", 1102, 10, implemented: false),
         P(43, PageKeys.Breakdowns,            "Breakdown Log",    "/maintenance/breakdowns", 1103, 10, implemented: false),
         // HRMS
@@ -165,6 +176,8 @@ public static class DefaultPermissions
         P(25, PageKeys.StockReport,      "Stock Ledger",        "/reports/stock",             902, 10),
         P(46, PageKeys.ProductionReport, "Production Report",   "/reports/production",        903, 10, implemented: false),
         P(47, PageKeys.PurchaseReport,   "Purchase Report",     "/reports/purchase",          904, 10, implemented: false),
+        P(72, PageKeys.Gstr1,            "GSTR-1",              "/reports/gstr1",             906, 10),
+        P(73, PageKeys.TallyUpload,      "Tally Upload",        "/reports/tally",             906, 20),
     ];
 
     // V = visible, R = read, W = write (create), U = update, D = delete. Missing page = no rights.
@@ -196,6 +209,8 @@ public static class DefaultPermissions
         [PageKeys.HsnCodes] = "VRWUD",
         [PageKeys.Materials] = "VRWUD",
         [PageKeys.Processes] = "VRWUD",
+        [PageKeys.Terms] = "VRWUD",
+        [PageKeys.RejectionReasons] = "VRWUD",
         [PageKeys.Orders] = "VRWUD",
         [PageKeys.SalesInvoices] = "VRWUD",
         [PageKeys.PurchaseOrders] = "VRWUD",
@@ -205,6 +220,9 @@ public static class DefaultPermissions
         [PageKeys.WorkOrders] = "VRWUD",
         [PageKeys.Receipts] = "VRWUD",
         [PageKeys.Payments] = "VRWUD",
+        [PageKeys.BankAccounts] = "VRWUD",
+        [PageKeys.BankTransactions] = "VRWUD",
+        [PageKeys.ExpenseBills] = "VRWUD",
         [PageKeys.IncomingInspection] = "VRWUD",
         [PageKeys.QualityChecks] = "VRWUD",
         [PageKeys.Employees] = "VRWUD",
@@ -229,6 +247,9 @@ public static class DefaultPermissions
         [PageKeys.BillOfMaterials] = "VRWUD",
         [PageKeys.JournalVouchers] = "VRWUD",
         [PageKeys.Ledger] = "VR",
+        [PageKeys.ProfitAndLoss] = "VR",
+        [PageKeys.BalanceSheet] = "VR",
+        [PageKeys.MasterUpload] = "VRW", // what it may add or change also depends on the rights on the master's own page
         [PageKeys.InProcessInspection] = "VRWUD",
         [PageKeys.FinalInspection] = "VRWUD",
         [PageKeys.Machines] = "VRWUD",
@@ -238,6 +259,8 @@ public static class DefaultPermissions
         [PageKeys.LeaveRequests] = "VRWUD",
         [PageKeys.ProductionReport] = "VR",
         [PageKeys.PurchaseReport] = "VR",
+        [PageKeys.Gstr1] = "VR",
+        [PageKeys.TallyUpload] = "VR",
     };
 
     /// <summary>Pages only administrators get by default: rights administration, the Pages master and everyone's sessions.</summary>
@@ -246,9 +269,9 @@ public static class DefaultPermissions
     /// <summary>
     /// Manager defaults: everything an Admin works with, without deleting and without rights administration.
     /// Users master is view-only (managers see their colleagues but don't create or change accounts), and so is
-    /// Authorisation (managers see what waits for approval; approving is for Admins).
+    /// Authorisation (managers see what waits for approval; approving is for Admins) and the bank accounts themselves.
     /// </summary>
-    private static readonly HashSet<string> ManagerViewOnlyPages = [PageKeys.MasterUsers, PageKeys.Authorisation];
+    private static readonly HashSet<string> ManagerViewOnlyPages = [PageKeys.MasterUsers, PageKeys.Authorisation, PageKeys.BankAccounts];
 
     private static readonly Dictionary<string, string> ManagerRights = AdminRights
         .Where(r => !AdminOnlyPages.Contains(r.Key))
@@ -277,6 +300,8 @@ public static class DefaultPermissions
             [PageKeys.HsnCodes] = "VR",
             [PageKeys.Materials] = "VR",
             [PageKeys.Processes] = "VR",
+            [PageKeys.Terms] = "VR",
+            [PageKeys.RejectionReasons] = "VR",
             [PageKeys.BillOfMaterials] = "VR",
             [PageKeys.Orders] = "VRWU",
             [PageKeys.Attendance] = "VR",

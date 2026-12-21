@@ -63,14 +63,15 @@ public sealed class CreditNoteService(ErpDbContext db, IStockPosting posting, IT
             .AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Credit note not found.");
         var invoiceIds = d.Lines.Select(l => l.SalesInvoiceId).Distinct().ToList();
         var invoices = await db.SalesInvoices.AsNoTracking().Where(i => invoiceIds.Contains(i.Id))
-            .Select(i => new { i.Id, i.Number, i.InvoiceType }).ToDictionaryAsync(i => i.Id, ct);
+            .Select(i => new { i.Id, i.Number, i.InvoiceType, i.BillingState, i.BillingCountry }).ToDictionaryAsync(i => i.Id, ct);
         var hsn = await db.SalesInvoiceLines.AsNoTracking().Where(l => invoiceIds.Contains(l.SalesInvoiceId))
             .ToDictionaryAsync(l => l.Id, l => l.HsnCode, ct);
         var companyState = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrganizationId).Select(o => o.State)
             .FirstOrDefaultAsync(ct);
-        // GST follows the invoices credited: an export invoice is always inter-state (IGST).
-        var interState = invoices.Values.Any(i => i.InvoiceType == InvoiceType.Export)
-                         || SalesInvoiceService.IsInterState(companyState, d.Customer!.State);
+        // GST follows the invoices credited, with the customer state and country frozen on them: an export invoice is always
+        // inter-state (IGST), and a later edit of the customer doesn't change the tax of an issued note.
+        var interState = invoices.Values.Any(i => i.InvoiceType == InvoiceType.Export
+                                                  || SalesInvoiceService.IsInterState(companyState, i.BillingState, i.BillingCountry));
         var createdBy = await db.Users.AsNoTracking().Where(u => u.Id == d.CreatedByUserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         return new CreditNoteDto(d.Id, d.Number, d.Kind, d.Status, d.CustomerId, d.Customer!.Name, d.Customer.State, d.Customer.TaxId,
             d.NoteDate, d.StoreId, d.Store?.Name, d.Reason, d.Remarks, d.SubTotal, d.TaxTotal, d.RoundOff, d.GrandTotal, interState,
@@ -166,6 +167,9 @@ public sealed class CreditNoteService(ErpDbContext db, IStockPosting posting, IT
                                               $"({il.CreditedAmount:0.00} of {il.Amount:0.00} already credited).");
                 il.CreditedAmount += l.Amount;
             }
+            // Under the invoice locks, which receipts take too: the note can't credit money that was already received.
+            await db.EnsureNoteFitsAsync(SettlementKind.SalesInvoice,
+                lines.Select(l => (l.SalesInvoiceId, l.Amount + l.TaxAmount + (l.LineNo == 1 ? d.RoundOff : 0m))), ct);
             if (d.Kind == CreditNoteKind.SalesReturn)
             {
                 await posting.EnsureDefaultStoreAsync(ct);

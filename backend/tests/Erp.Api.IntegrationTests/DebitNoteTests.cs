@@ -165,6 +165,50 @@ public class DebitNoteTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_rate_difference_cant_take_off_money_already_paid_until_the_payment_keeps_it_as_an_advance()
+    {
+        var s = await Inspected(billed: true);
+        var c = s.C;
+        var checkout = await c.PostAsJsonAsync("/api/billing/checkout", new CheckoutRequest(PlanCode.ProMax, null));
+        var plan = (await checkout.Content.ReadFromJsonAsync<PlanPaymentDto>())!;
+        (await c.PostAsync($"/api/billing/payments/{plan.Id}/sync", null)).EnsureSuccessStatusCode();
+        var account = (await (await c.PostAsJsonAsync("/api/bank-accounts", new UpsertBankAccountRequest("Main", "Bank", "HDFC", "50200011112222",
+            "hdfc0001234", 10000m, Today.AddDays(-30)))).Content.ReadFromJsonAsync<BankAccountDto>())!.Id;
+        var total = s.Bill!.GrandTotal;                                       // 8 × 50 − 10 % = 360 + 18 % = 425 (rounded)
+        var paid = await c.PostAsJsonAsync("/api/payments", new RecordMoneyRequest(account, null, s.VendorId, null, null, "NEFT", "P1", total, null,
+            [new(SettlementKind.PurchaseBill, s.Bill.Id, total, 0)]));
+        paid.StatusCode.Should().Be(HttpStatusCode.Created, await paid.Content.ReadAsStringAsync());
+        var payment = (await paid.Content.ReadFromJsonAsync<MoneyDto>())!;
+        async Task<SettlementDto> Settlement() =>
+            (await c.GetFromJsonAsync<SettlementDto>($"/api/payments/settlement/{SettlementKind.PurchaseBill}/{s.Bill.Id}"))!;
+
+        // Fully paid: debiting 47 (8 × 5 + 18 %) would leave the bill owing −47 and the money nowhere.
+        var note = await Draft(s, Note(s, RateDifference, (s.BillLineA, 8, 5)));
+        var refused = await Submit(s, note.Id);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain($"Take at least {note.GrandTotal:0.00} off");
+        (await Settlement()).Outstanding.Should().Be(0);
+
+        // The payment keeps 47 back as an advance; then the note goes through and the bill owes exactly nothing.
+        (await c.PutAsJsonAsync($"/api/payments/{payment.Id}/allocations",
+            new AllocateRequest([new(SettlementKind.PurchaseBill, s.Bill.Id, total - note.GrandTotal, 0)]))).EnsureSuccessStatusCode();
+        (await Submit(s, note.Id)).EnsureSuccessStatusCode();
+        (await Settlement()).Should().BeEquivalentTo(new { Total = total, Noted = note.GrandTotal, Settled = total - note.GrandTotal, Outstanding = 0m });
+    }
+
+    [Fact]
+    public async Task In_the_general_ledger_only_a_rate_difference_lowers_what_the_vendor_gets()
+    {
+        var s = await Inspected(billed: true);
+        (await Submit(s, (await Draft(s, Note(s, Rejection, (s.LineA, 2, 50)))).Id)).EnsureSuccessStatusCode();
+        async Task<decimal> Vendor() => (await s.C.GetFromJsonAsync<TrialBalanceDto>($"/api/ledger?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}"))!
+            .Rows.Single(r => r.Key == $"vendor:{s.VendorId}").Closing;
+        (await Vendor()).Should().Be(-s.Bill!.GrandTotal, "the bill never had the rejected goods on it");
+        (await Submit(s, (await Draft(s, Note(s, RateDifference, (s.BillLineA, 8, 5)))).Id)).EnsureSuccessStatusCode();
+        (await Vendor()).Should().Be(-s.Bill.GrandTotal + 47);
+    }
+
+    [Fact]
     public async Task Live_notes_lock_their_grn_and_bill()
     {
         var s = await Inspected(billed: true);

@@ -92,6 +92,7 @@ public sealed class LabourInvoiceConfiguration : IEntityTypeConfiguration<Labour
         e.Property(x => x.BillingAddress).HasMaxLength(800);
         e.Property(x => x.BillingTaxId).HasMaxLength(20);
         e.Property(x => x.BillingState).HasMaxLength(100);
+        e.Property(x => x.BillingCountry).HasMaxLength(100);
         e.Property(x => x.Remarks).HasMaxLength(500);
         e.Property(x => x.Status).HasMaxLength(20);
         foreach (var p in new[] { nameof(LabourInvoice.SubTotal), nameof(LabourInvoice.TaxTotal), nameof(LabourInvoice.RoundOff), nameof(LabourInvoice.GrandTotal) })

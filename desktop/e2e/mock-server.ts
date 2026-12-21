@@ -23,6 +23,7 @@ const pages = [
   page('analytics', 'Analytics', '/analytics', menu(null, null, null, 2)),
   page('customers', 'Customers', '/master/customers', menu('master', 'Master', 'Parties', 1)),
   page('products', 'Products', '/master/products', menu('master', 'Master', 'Items', 2)),
+  page('gstr1', 'GSTR-1', '/reports/gstr1', menu('master', 'Master', 'Parties', 4)),
   page('master-users', 'Users', '/master/users', menu('master', 'Master', 'Users', 3)),
 ];
 
@@ -111,6 +112,12 @@ export async function startMockServer(): Promise<MockServer> {
     }
     if (path.startsWith('/api/customers')) {
       return send(res, 200, { items: [{ id: 'c1', name: 'Acme Ltd', email: 'ops@acme.test', city: 'Bengaluru', country: 'India' }], page: 1, pageSize: 25, total: 1 });
+    }
+    if (path.startsWith('/api/gstr1/file')) return send(res, 200, { fileName: 'GSTR1_TEST.json', contentType: 'application/json', content: '{"gstin":"₹"}' });
+    if (path.startsWith('/api/gstr1')) {
+      const total = { key: 'total', table: '', name: 'Net of credit notes', documents: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0 };
+      return send(res, 200, { month: '2026-11', gstin: '27AAACD0000A1ZV', company: 'Maker', sections: [], total, documents: [], hsn: [],
+        series: [{ kind: 'Sales Invoice', from: 'SI-00001', to: 'SI-00001', total: 1, cancelled: 1 }], problems: [], canDownload: true });
     }
     return send(res, 404, { title: `No mock for ${req.method} ${path}` });
   });

@@ -23,6 +23,288 @@ namespace Erp.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Erp.Api.Domain.BankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("AccountNo")
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)")
+                        .HasColumnName("account_no");
+
+                    b.Property<string>("AccountType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("account_type");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("bank_name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Ifsc")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("ifsc");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("OpeningBalance")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("opening_balance");
+
+                    b.Property<DateOnly>("OpeningDate")
+                        .HasColumnType("date")
+                        .HasColumnName("opening_date");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_accounts");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bank_accounts_org_name");
+
+                    b.ToTable("bank_accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bank_accounts_type", "account_type IN ('Bank','Cash')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BankAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BankTransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_transaction_id");
+
+                    b.Property<decimal>("Deduction")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("deduction");
+
+                    b.Property<Guid?>("ExpenseBillId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expense_bill_id");
+
+                    b.Property<Guid?>("LabourInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labour_invoice_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("PurchaseBillId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_bill_id");
+
+                    b.Property<Guid?>("SalesInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_invoice_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_allocations");
+
+                    b.HasIndex("BankTransactionId")
+                        .HasDatabaseName("ix_bank_allocations_transaction");
+
+                    b.HasIndex("ExpenseBillId")
+                        .HasDatabaseName("ix_bank_allocations_expense_bill_id");
+
+                    b.HasIndex("LabourInvoiceId")
+                        .HasDatabaseName("ix_bank_allocations_labour_invoice_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_bank_allocations_organization_id");
+
+                    b.HasIndex("PurchaseBillId")
+                        .HasDatabaseName("ix_bank_allocations_purchase_bill_id");
+
+                    b.HasIndex("SalesInvoiceId")
+                        .HasDatabaseName("ix_bank_allocations_sales_invoice_id");
+
+                    b.ToTable("bank_allocations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bank_allocations_amount", "amount >= 0 AND deduction >= 0 AND amount + deduction > 0");
+
+                            t.HasCheckConstraint("ck_bank_allocations_document", "num_nonnulls(sales_invoice_id, labour_invoice_id, purchase_bill_id, expense_bill_id) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BankTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bank_account_id");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateOnly?>("ClearedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("cleared_on");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Head")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("head");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("PartyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("party_name");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("ToAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_account_id");
+
+                    b.Property<DateOnly?>("ToClearedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("to_cleared_on");
+
+                    b.Property<Guid?>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bank_transactions");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_bank_transactions_customer_id");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_bank_transactions_vendor_id");
+
+                    b.HasIndex("BankAccountId", "Date")
+                        .HasDatabaseName("ix_bank_transactions_account_date");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bank_transactions_org_number");
+
+                    b.HasIndex("ToAccountId", "Date")
+                        .HasDatabaseName("ix_bank_transactions_to_account_date");
+
+                    b.HasIndex("OrganizationId", "Kind", "CreatedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_bank_transactions_org_kind_created");
+
+                    b.ToTable("bank_transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bank_transactions_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_bank_transactions_kind", "kind IN ('Receipt','Payment','Transfer')");
+
+                            t.HasCheckConstraint("ck_bank_transactions_mode", "mode IN ('NEFT','RTGS','IMPS','UPI','Cheque','Card','Cash','Auto debit')");
+
+                            t.HasCheckConstraint("ck_bank_transactions_party", "CASE kind WHEN 'Transfer' THEN to_account_id IS NOT NULL AND to_account_id <> bank_account_id AND num_nonnulls(customer_id, vendor_id, head) = 0 WHEN 'Receipt' THEN to_account_id IS NULL AND vendor_id IS NULL AND num_nonnulls(customer_id, head) = 1 ELSE to_account_id IS NULL AND customer_id IS NULL AND num_nonnulls(vendor_id, head) = 1 END");
+
+                            t.HasCheckConstraint("ck_bank_transactions_status", "status IN ('Submitted','Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.Bom", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1647,9 +1929,19 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("numeric(16,2)")
                         .HasColumnName("tax_total");
 
+                    b.Property<string>("VendorCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("vendor_country");
+
                     b.Property<Guid>("VendorId")
                         .HasColumnType("uuid")
                         .HasColumnName("vendor_id");
+
+                    b.Property<string>("VendorState")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("vendor_state");
 
                     b.HasKey("Id")
                         .HasName("pk_debit_notes");
@@ -2004,6 +2296,190 @@ namespace Erp.Api.Data.Migrations
                     b.ToTable((string)null);
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.ExpenseBill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateOnly>("BillDate")
+                        .HasColumnType("date")
+                        .HasColumnName("bill_date");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("grand_total");
+
+                    b.Property<string>("Head")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("head");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<decimal>("RoundOff")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("round_off");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("SubTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("sub_total");
+
+                    b.Property<decimal>("TaxTotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_total");
+
+                    b.Property<DateOnly>("VendorBillDate")
+                        .HasColumnType("date")
+                        .HasColumnName("vendor_bill_date");
+
+                    b.Property<string>("VendorBillNo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("vendor_bill_no");
+
+                    b.Property<string>("VendorCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("vendor_country");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.Property<string>("VendorState")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("vendor_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_expense_bills");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_expense_bills_org_created");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_expense_bills_org_number");
+
+                    b.HasIndex("VendorId", "VendorBillNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_expense_bills_vendor_bill")
+                        .HasFilter("status <> 'Cancelled'");
+
+                    b.ToTable("expense_bills", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_expense_bills_status", "status IN ('Submitted','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ExpenseBillLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("ExpenseBillId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expense_bill_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("SacCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("sac_code");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_expense_bill_lines");
+
+                    b.HasIndex("ExpenseBillId")
+                        .HasDatabaseName("ix_expense_bill_lines_bill");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_expense_bill_lines_organization_id");
+
+                    b.ToTable("expense_bill_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_expense_bill_lines_amount", "amount > 0 AND tax_rate >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.GoodsReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2214,6 +2690,151 @@ namespace Erp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.GspConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("TokenEncrypted")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("token_encrypted");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gsp_connections");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gsp_connections_org");
+
+                    b.ToTable("gsp_connections", (string)null);
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.GstDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("AckNo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("ack_no");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("error");
+
+                    b.Property<bool>("IsTest")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_test");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime?>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("SalesInvoiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sales_invoice_id");
+
+                    b.Property<string>("SignedQr")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("signed_qr");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Transport")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("transport");
+
+                    b.Property<DateTime?>("ValidUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gst_documents");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_gst_documents_org");
+
+                    b.HasIndex("SalesInvoiceId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_gst_documents_live")
+                        .HasFilter("status IN ('Pending', 'Generated')");
+
+                    b.ToTable("gst_documents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gst_documents_kind", "kind IN ('E-Invoice', 'E-Way Bill')");
+
+                            t.HasCheckConstraint("ck_gst_documents_number", "status NOT IN ('Generated', 'Cancelled') OR number IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_gst_documents_status", "status IN ('Pending', 'Generated', 'Failed', 'Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.HsnCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2316,6 +2937,150 @@ namespace Erp.Api.Data.Migrations
                         .HasDatabaseName("ux_item_categories_org_name");
 
                     b.ToTable("item_categories", (string)null);
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.JournalLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("AccountKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("account_key");
+
+                    b.Property<decimal>("Credit")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("credit");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<decimal>("Debit")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("debit");
+
+                    b.Property<Guid>("JournalVoucherId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_voucher_id");
+
+                    b.Property<Guid?>("LedgerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ledger_account_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("VendorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vendor_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_journal_lines");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_journal_lines_customer_id");
+
+                    b.HasIndex("JournalVoucherId")
+                        .HasDatabaseName("ix_journal_lines_voucher");
+
+                    b.HasIndex("LedgerAccountId")
+                        .HasDatabaseName("ix_journal_lines_ledger_account_id");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_journal_lines_organization_id");
+
+                    b.HasIndex("VendorId")
+                        .HasDatabaseName("ix_journal_lines_vendor_id");
+
+                    b.ToTable("journal_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_journal_lines_amount", "debit >= 0 AND credit >= 0 AND (debit = 0) <> (credit = 0)");
+
+                            t.HasCheckConstraint("ck_journal_lines_ledger", "num_nonnulls(customer_id, vendor_id, ledger_account_id, account_key) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.JournalVoucher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Narration")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("narration");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_journal_vouchers");
+
+                    b.HasIndex("OrganizationId", "Date")
+                        .HasDatabaseName("ix_journal_vouchers_org_date");
+
+                    b.HasIndex("OrganizationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_journal_vouchers_org_number");
+
+                    b.ToTable("journal_vouchers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_journal_vouchers_status", "status IN ('Submitted','Cancelled')");
+
+                            t.HasCheckConstraint("ck_journal_vouchers_total", "total > 0");
+                        });
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.LabourChallan", b =>
@@ -2474,6 +3239,11 @@ namespace Erp.Api.Data.Migrations
                         .HasMaxLength(800)
                         .HasColumnType("character varying(800)")
                         .HasColumnName("billing_address");
+
+                    b.Property<string>("BillingCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("billing_country");
 
                     b.Property<string>("BillingName")
                         .IsRequired()
@@ -2966,6 +3736,134 @@ namespace Erp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.LedgerAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("LedgerGroup")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ledger_group");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ledger_accounts");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ledger_accounts_org_name");
+
+                    b.ToTable("ledger_accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ledger_accounts_group", "ledger_group IN ('Capital Account','Reserves & Surplus','Loans (Liability)','Current Liabilities','Provisions','Duties & Taxes','Fixed Assets','Investments','Current Assets','Deposits (Asset)','Loans & Advances (Asset)','Sales Accounts','Purchase Accounts','Direct Expenses','Direct Incomes','Indirect Incomes','Indirect Expenses')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Machine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Capacity")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("capacity");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly?>("InstalledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("installed_on");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Make")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("make");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("ProcessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("process_id");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("SerialNo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("serial_no");
+
+                    b.HasKey("Id")
+                        .HasName("pk_machines");
+
+                    b.HasIndex("ProcessId")
+                        .HasDatabaseName("ix_machines_process_id");
+
+                    b.HasIndex("OrganizationId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_machines_org_code");
+
+                    b.ToTable("machines", (string)null);
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.ManufacturingProcess", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3321,6 +4219,14 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 605,
+                            Key = "accounts-banking",
+                            ModuleId = 6,
+                            Name = "Banking",
+                            SortOrder = 5
+                        },
+                        new
+                        {
                             Id = 601,
                             Key = "cash-flow-receipts",
                             ModuleId = 6,
@@ -3350,6 +4256,14 @@ namespace Erp.Api.Data.Migrations
                             ModuleId = 6,
                             Name = "Ledgers",
                             SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = 606,
+                            Key = "accounts-statements",
+                            ModuleId = 6,
+                            Name = "Financial Statements",
+                            SortOrder = 50
                         },
                         new
                         {
@@ -3478,6 +4392,14 @@ namespace Erp.Api.Data.Migrations
                             ModuleId = 9,
                             Name = "Purchase",
                             SortOrder = 40
+                        },
+                        new
+                        {
+                            Id = 906,
+                            Key = "reports-gst",
+                            ModuleId = 9,
+                            Name = "GST & Tally",
+                            SortOrder = 50
                         });
                 });
 
@@ -3721,6 +4643,11 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("address");
 
+                    b.Property<string>("City")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("city");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -3741,6 +4668,11 @@ namespace Erp.Api.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("phone");
+
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("postal_code");
 
                     b.Property<string>("State")
                         .HasMaxLength(100)
@@ -4021,6 +4953,17 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 79,
+                            GroupId = 107,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "master-upload",
+                            Name = "Excel Upload",
+                            Route = "/master/excel-upload",
+                            SortOrder = 5
+                        },
+                        new
+                        {
                             Id = 62,
                             GroupId = 107,
                             IsActive = true,
@@ -4040,6 +4983,28 @@ namespace Erp.Api.Data.Migrations
                             Name = "Checklists",
                             Route = "/master/checklists",
                             SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 70,
+                            GroupId = 107,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "terms",
+                            Name = "Terms & Conditions",
+                            Route = "/master/terms",
+                            SortOrder = 30
+                        },
+                        new
+                        {
+                            Id = 71,
+                            GroupId = 107,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "rejection-reasons",
+                            Name = "Rejection Reasons",
+                            Route = "/master/rejection-reasons",
+                            SortOrder = 40
                         },
                         new
                         {
@@ -4354,7 +5319,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 18,
                             GroupId = 601,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "receipts",
                             Name = "Receipts",
                             Route = "/cash-flow/receipts",
@@ -4365,7 +5330,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 19,
                             GroupId = 602,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "payments",
                             Name = "Payments",
                             Route = "/cash-flow/payments",
@@ -4373,10 +5338,43 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 74,
+                            GroupId = 605,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "bank-accounts",
+                            Name = "Bank Accounts",
+                            Route = "/accounts/bank-accounts",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 75,
+                            GroupId = 605,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "bank-transactions",
+                            Name = "Bank Transactions",
+                            Route = "/accounts/bank-transactions",
+                            SortOrder = 20
+                        },
+                        new
+                        {
+                            Id = 76,
+                            GroupId = 602,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "expense-bills",
+                            Name = "Expense Bills",
+                            Route = "/accounts/expense-bills",
+                            SortOrder = 5
+                        },
+                        new
+                        {
                             Id = 37,
                             GroupId = 603,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "journal-vouchers",
                             Name = "Journal Vouchers",
                             Route = "/accounts/journal-vouchers",
@@ -4387,11 +5385,33 @@ namespace Erp.Api.Data.Migrations
                             Id = 38,
                             GroupId = 604,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "ledger",
                             Name = "General Ledger",
                             Route = "/accounts/ledger",
                             SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 77,
+                            GroupId = 606,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "profit-and-loss",
+                            Name = "Profit & Loss",
+                            Route = "/accounts/profit-and-loss",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 78,
+                            GroupId = 606,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "balance-sheet",
+                            Name = "Balance Sheet",
+                            Route = "/accounts/balance-sheet",
+                            SortOrder = 20
                         },
                         new
                         {
@@ -4442,7 +5462,7 @@ namespace Erp.Api.Data.Migrations
                             Id = 41,
                             GroupId = 1101,
                             IsActive = true,
-                            IsImplemented = false,
+                            IsImplemented = true,
                             Key = "machines",
                             Name = "Machine Register",
                             Route = "/maintenance/machines",
@@ -4568,6 +5588,145 @@ namespace Erp.Api.Data.Migrations
                             Name = "Purchase Report",
                             Route = "/reports/purchase",
                             SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 72,
+                            GroupId = 906,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "gstr1",
+                            Name = "GSTR-1",
+                            Route = "/reports/gstr1",
+                            SortOrder = 10
+                        },
+                        new
+                        {
+                            Id = 73,
+                            GroupId = 906,
+                            IsActive = true,
+                            IsImplemented = true,
+                            Key = "tally-upload",
+                            Name = "Tally Upload",
+                            Route = "/reports/tally",
+                            SortOrder = 20
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PlanPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Bundle")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("bundle");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("PaymentUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("payment_url");
+
+                    b.Property<int>("PeriodDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("period_days");
+
+                    b.Property<DateTime?>("PeriodEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_end");
+
+                    b.Property<DateTime?>("PeriodStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_start");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("plan");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ProviderLinkId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("provider_link_id");
+
+                    b.Property<string>("ProviderPaymentId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("provider_payment_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plan_payments");
+
+                    b.HasIndex("ProviderLinkId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_plan_payments_link");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .HasDatabaseName("ix_plan_payments_org_created");
+
+                    b.ToTable("plan_payments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_payments_paid", "status <> 'Paid' OR (paid_at IS NOT NULL AND period_start IS NOT NULL AND period_end > period_start)");
+
+                            t.HasCheckConstraint("ck_plan_payments_plan", "(plan = 'Pro' AND bundle IN ('gst-documents', 'gst-filing')) OR (plan = 'ProMax' AND bundle IS NULL)");
+
+                            t.HasCheckConstraint("ck_plan_payments_status", "status IN ('Created', 'Paid', 'Expired')");
+
+                            t.HasCheckConstraint("ck_plan_payments_total", "total > 0 AND total = amount + tax_amount AND period_days > 0");
                         });
                 });
 
@@ -4807,6 +5966,11 @@ namespace Erp.Api.Data.Migrations
                         .HasMaxLength(800)
                         .HasColumnType("character varying(800)")
                         .HasColumnName("billing_address");
+
+                    b.Property<string>("BillingCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("billing_country");
 
                     b.Property<string>("BillingName")
                         .IsRequired()
@@ -5112,6 +6276,11 @@ namespace Erp.Api.Data.Migrations
                         .HasColumnType("numeric(16,2)")
                         .HasColumnName("tax_total");
 
+                    b.Property<string>("VendorCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("vendor_country");
+
                     b.Property<Guid>("VendorId")
                         .HasColumnType("uuid")
                         .HasColumnName("vendor_id");
@@ -5125,6 +6294,11 @@ namespace Erp.Api.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("vendor_invoice_no");
+
+                    b.Property<string>("VendorState")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("vendor_state");
 
                     b.HasKey("Id")
                         .HasName("pk_purchase_bills");
@@ -5507,6 +6681,44 @@ namespace Erp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.RejectionReason", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rejection_reasons");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_rejection_reasons_org_name");
+
+                    b.ToTable("rejection_reasons", (string)null);
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.Role", b =>
                 {
                     b.Property<int>("Id")
@@ -5869,6 +7081,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 179,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 79,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 162,
                             CanDelete = true,
                             CanRead = true,
@@ -5889,6 +7113,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 60,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 170,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 70,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 171,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 71,
                             RoleId = 1
                         },
                         new
@@ -6253,6 +7501,42 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 174,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 74,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 175,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 75,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 176,
+                            CanDelete = true,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 76,
+                            RoleId = 1
+                        },
+                        new
+                        {
                             Id = 137,
                             CanDelete = true,
                             CanRead = true,
@@ -6273,6 +7557,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 38,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 177,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 77,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 178,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 78,
                             RoleId = 1
                         },
                         new
@@ -6465,6 +7773,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 47,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 172,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 72,
+                            RoleId = 1
+                        },
+                        new
+                        {
+                            Id = 173,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 73,
                             RoleId = 1
                         },
                         new
@@ -6697,6 +8029,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 479,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 79,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 462,
                             CanDelete = false,
                             CanRead = true,
@@ -6717,6 +8061,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 60,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 470,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 70,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 471,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 71,
                             RoleId = 4
                         },
                         new
@@ -7081,6 +8449,42 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 474,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 74,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 475,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 75,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 476,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = true,
+                            CanWrite = true,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 76,
+                            RoleId = 4
+                        },
+                        new
+                        {
                             Id = 437,
                             CanDelete = false,
                             CanRead = true,
@@ -7101,6 +8505,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 38,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 477,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 77,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 478,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 78,
                             RoleId = 4
                         },
                         new
@@ -7293,6 +8721,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 47,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 472,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 72,
+                            RoleId = 4
+                        },
+                        new
+                        {
+                            Id = 473,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 73,
                             RoleId = 4
                         },
                         new
@@ -7525,6 +8977,18 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 279,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 79,
+                            RoleId = 2
+                        },
+                        new
+                        {
                             Id = 262,
                             CanDelete = false,
                             CanRead = true,
@@ -7545,6 +9009,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = true,
                             PageId = 60,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 270,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 70,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 271,
+                            CanDelete = false,
+                            CanRead = true,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = true,
+                            PageId = 71,
                             RoleId = 2
                         },
                         new
@@ -7909,6 +9397,42 @@ namespace Erp.Api.Data.Migrations
                         },
                         new
                         {
+                            Id = 274,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 74,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 275,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 75,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 276,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 76,
+                            RoleId = 2
+                        },
+                        new
+                        {
                             Id = 237,
                             CanDelete = false,
                             CanRead = false,
@@ -7929,6 +9453,30 @@ namespace Erp.Api.Data.Migrations
                             IsRestricted = false,
                             IsVisible = false,
                             PageId = 38,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 277,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 77,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 278,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 78,
                             RoleId = 2
                         },
                         new
@@ -8122,6 +9670,30 @@ namespace Erp.Api.Data.Migrations
                             IsVisible = false,
                             PageId = 47,
                             RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 272,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 72,
+                            RoleId = 2
+                        },
+                        new
+                        {
+                            Id = 273,
+                            CanDelete = false,
+                            CanRead = false,
+                            CanUpdate = false,
+                            CanWrite = false,
+                            IsRestricted = false,
+                            IsVisible = false,
+                            PageId = 73,
+                            RoleId = 2
                         });
                 });
 
@@ -8137,6 +9709,11 @@ namespace Erp.Api.Data.Migrations
                         .HasMaxLength(800)
                         .HasColumnType("character varying(800)")
                         .HasColumnName("billing_address");
+
+                    b.Property<string>("BillingCountry")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("billing_country");
 
                     b.Property<string>("BillingName")
                         .IsRequired()
@@ -8673,6 +10250,53 @@ namespace Erp.Api.Data.Migrations
                             t.HasCheckConstraint("ck_sales_quotation_lines_quantity", "quantity > 0");
 
                             t.HasCheckConstraint("ck_sales_quotation_lines_rate", "rate >= 0 AND tax_rate >= 0 AND tax_rate <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.StandardTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_standard_terms");
+
+                    b.HasIndex("OrganizationId", "Kind", "Text")
+                        .IsUnique()
+                        .HasDatabaseName("ux_standard_terms_org_kind_text");
+
+                    b.ToTable("standard_terms", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_standard_terms_kind", "kind IN ('Payment', 'Delivery')");
                         });
                 });
 
@@ -10000,6 +11624,102 @@ namespace Erp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.BankAccount", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_accounts_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BankAllocation", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.BankTransaction", "BankTransaction")
+                        .WithMany("Allocations")
+                        .HasForeignKey("BankTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_allocations_bank_transactions_bank_transaction_id");
+
+                    b.HasOne("Erp.Api.Domain.ExpenseBill", null)
+                        .WithMany()
+                        .HasForeignKey("ExpenseBillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bank_allocations_expense_bills_expense_bill_id");
+
+                    b.HasOne("Erp.Api.Domain.LabourInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("LabourInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bank_allocations_labour_invoices_labour_invoice_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_allocations_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.PurchaseBill", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseBillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bank_allocations_purchase_bills_purchase_bill_id");
+
+                    b.HasOne("Erp.Api.Domain.SalesInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bank_allocations_sales_invoices_sales_invoice_id");
+
+                    b.Navigation("BankTransaction");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.BankTransaction", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.BankAccount", "BankAccount")
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_transactions_bank_accounts_bank_account_id");
+
+                    b.HasOne("Erp.Api.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bank_transactions_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bank_transactions_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.BankAccount", "ToAccount")
+                        .WithMany()
+                        .HasForeignKey("ToAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bank_transactions_bank_accounts_to_account_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_bank_transactions_vendors_vendor_id");
+
+                    b.Navigation("BankAccount");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("ToAccount");
+
+                    b.Navigation("Vendor");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.Bom", b =>
                 {
                     b.HasOne("Erp.Api.Domain.Organization", null)
@@ -10555,6 +12275,42 @@ namespace Erp.Api.Data.Migrations
                         .HasConstraintName("fk_document_series_organizations_organization_id");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.ExpenseBill", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_bills_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_bills_vendors_vendor_id");
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.ExpenseBillLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.ExpenseBill", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ExpenseBillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_bill_lines_expense_bills_expense_bill_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_bill_lines_organizations_organization_id");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.GoodsReceipt", b =>
                 {
                     b.HasOne("Erp.Api.Domain.Organization", null)
@@ -10616,6 +12372,33 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.GspConnection", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gsp_connections_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.GstDocument", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gst_documents_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.SalesInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("SalesInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gst_documents_sales_invoices_sales_invoice_id");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.HsnCode", b =>
                 {
                     b.HasOne("Erp.Api.Domain.Organization", null)
@@ -10634,6 +12417,51 @@ namespace Erp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_item_categories_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.JournalLine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_journal_lines_customers_customer_id");
+
+                    b.HasOne("Erp.Api.Domain.JournalVoucher", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("JournalVoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_journal_lines_journal_vouchers_journal_voucher_id");
+
+                    b.HasOne("Erp.Api.Domain.LedgerAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LedgerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_journal_lines_ledger_accounts_ledger_account_id");
+
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_journal_lines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_journal_lines_vendors_vendor_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.JournalVoucher", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_journal_vouchers_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.LabourChallan", b =>
@@ -10830,6 +12658,34 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.LedgerAccount", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ledger_accounts_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.Machine", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_machines_organizations_organization_id");
+
+                    b.HasOne("Erp.Api.Domain.ManufacturingProcess", "Process")
+                        .WithMany()
+                        .HasForeignKey("ProcessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_machines_processes_process_id");
+
+                    b.Navigation("Process");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.ManufacturingProcess", b =>
                 {
                     b.HasOne("Erp.Api.Domain.Organization", null)
@@ -10914,6 +12770,16 @@ namespace Erp.Api.Data.Migrations
                         .HasConstraintName("fk_pages_menu_groups_group_id");
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.PlanPayment", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_plan_payments_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.PrintTemplate", b =>
@@ -11124,6 +12990,16 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.RejectionReason", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rejection_reasons_organizations_organization_id");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.RolePagePermission", b =>
                 {
                     b.HasOne("Erp.Api.Domain.Organization", null)
@@ -11286,6 +13162,16 @@ namespace Erp.Api.Data.Migrations
                         .HasConstraintName("fk_sales_quotation_lines_sales_quotations_sales_quotation_id");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.StandardTerm", b =>
+                {
+                    b.HasOne("Erp.Api.Domain.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_standard_terms_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Erp.Api.Domain.StockBalance", b =>
@@ -11717,6 +13603,11 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.BankTransaction", b =>
+                {
+                    b.Navigation("Allocations");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.Bom", b =>
                 {
                     b.Navigation("Lines");
@@ -11764,7 +13655,17 @@ namespace Erp.Api.Data.Migrations
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("Erp.Api.Domain.ExpenseBill", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Erp.Api.Domain.GoodsReceipt", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Api.Domain.JournalVoucher", b =>
                 {
                     b.Navigation("Lines");
                 });

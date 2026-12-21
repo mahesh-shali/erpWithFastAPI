@@ -24,7 +24,8 @@ internal static class Tx
     private static readonly HashSet<string> LockableTables = ["customer_pos", "work_orders", "sales_invoices", "purchase_orders", "goods_receipts",
         "store_credit_notes", "purchase_bills", "debit_notes", "subcontract_challans", "sales_quotations", "delivery_challans",
         "leads", "customer_enquiries", "proforma_invoices", "credit_notes",
-        "labour_work_orders", "labour_challans", "labour_invoices", "item_categories", "hsn_codes", "boms", "orders"];
+        "labour_work_orders", "labour_challans", "labour_invoices", "item_categories", "hsn_codes", "boms", "orders", "bank_transactions", "expense_bills",
+        "journal_vouchers"];
 
     /// <summary>Row-locks one document of <typeparamref name="T"/> (FOR UPDATE) in the current organization.</summary>
     public static async Task<T> LockAsync<T>(this ErpDbContext db, string table, Guid id, string notFound, CancellationToken ct)

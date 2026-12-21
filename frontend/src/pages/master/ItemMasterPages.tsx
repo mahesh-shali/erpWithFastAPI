@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, type HsnCode, type HsnKind, type ItemCategory } from '../../api/client';
 import { usePermissions } from '../../auth/PermissionsContext';
+import { UploadLink } from './ExcelUploadPage';
 import { useDebounced } from '../DataPages';
 import { errorText } from '../inventory/format';
 
@@ -115,7 +116,10 @@ export function HsnCodesPage() {
     <>
       <div className="page-head">
         <h1>HSN / SAC codes</h1>
-        {can(HSN_PAGE, 'write') && editing === null && <button onClick={() => setEditing('new')}>Add code</button>}
+        <div className="row-actions">
+          <UploadLink kind="hsn-codes" page="hsn-codes" />
+          {can(HSN_PAGE, 'write') && editing === null && <button onClick={() => setEditing('new')}>Add code</button>}
+        </div>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {editing !== null && (

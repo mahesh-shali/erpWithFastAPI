@@ -5,7 +5,9 @@ import {
   type UpsertProduct, type UpsertVendor, type Vendor,
 } from '../api/client';
 import { Pager } from './sales/shared';
+import { IndianStateList, STATE_LIST_ID } from '../components/IndianStates';
 import { usePermissions } from '../auth/PermissionsContext';
+import { UploadLink } from './master/ExcelUploadPage';
 import { ChatPanel } from '../components/ChatPanel';
 
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
@@ -81,7 +83,10 @@ export function CustomersPage() {
     <>
       <div className="page-head">
         <h1>Customers</h1>
-        {can('customers', 'write') && editing === null && <button onClick={() => setEditing('new')}>Add customer</button>}
+        <div className="row-actions">
+          <UploadLink kind="customers" page="customers" />
+          {can('customers', 'write') && editing === null && <button onClick={() => setEditing('new')}>Add customer</button>}
+        </div>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {editing !== null && (
@@ -163,7 +168,7 @@ function CustomerForm({ customer, onDone }: { customer: Customer | null; onDone:
       <label>Payment terms (days)<input type="number" min={0} max={365} value={form.paymentTermsDays} onChange={set('paymentTermsDays')} /></label>
       <label className="span-all">Address<textarea rows={2} maxLength={500} value={form.address} onChange={set('address')} /></label>
       <label>City<input maxLength={100} value={form.city} onChange={set('city')} /></label>
-      <label>State<input maxLength={100} value={form.state} onChange={set('state')} /></label>
+      <label>State<input maxLength={100} list={STATE_LIST_ID} value={form.state} onChange={set('state')} /><IndianStateList /></label>
       <label>PIN code<input maxLength={20} value={form.postalCode} onChange={set('postalCode')} /></label>
       <label>Country<input maxLength={100} value={form.country} onChange={set('country')} /></label>
       <p className="hint span-all">Invoices copy the name, address, state and GSTIN when they are issued. The state decides CGST + SGST or IGST.</p>
@@ -193,7 +198,10 @@ export function VendorsPage() {
     <>
       <div className="page-head">
         <h1>Vendors</h1>
-        {can('vendors', 'write') && editing === null && <button onClick={() => setEditing('new')}>Add vendor</button>}
+        <div className="row-actions">
+          <UploadLink kind="vendors" page="vendors" />
+          {can('vendors', 'write') && editing === null && <button onClick={() => setEditing('new')}>Add vendor</button>}
+        </div>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {editing !== null && (
@@ -281,7 +289,7 @@ function VendorForm({ vendor, onDone }: { vendor: Vendor | null; onDone: (saved:
       <h3>Address</h3>
       <label className="span-all">Address<textarea rows={2} maxLength={500} value={form.address} onChange={set('address')} /></label>
       <label>City<input maxLength={100} value={form.city} onChange={set('city')} /></label>
-      <label>State<input maxLength={100} value={form.state} onChange={set('state')} /></label>
+      <label>State<input maxLength={100} list={STATE_LIST_ID} value={form.state} onChange={set('state')} /><IndianStateList /></label>
       <label>PIN code<input maxLength={20} value={form.postalCode} onChange={set('postalCode')} /></label>
       <label>Country<input maxLength={100} value={form.country} onChange={set('country')} /></label>
       <h3>Bank details</h3>
@@ -318,7 +326,10 @@ export function ProductsPage() {
     <>
       <div className="page-head">
         <h1>Items</h1>
-        {can('products', 'write') && editing === null && <button onClick={() => setEditing('new')}>Add item</button>}
+        <div className="row-actions">
+          <UploadLink kind="items" page="products" />
+          {can('products', 'write') && editing === null && <button onClick={() => setEditing('new')}>Add item</button>}
+        </div>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {editing !== null && (
