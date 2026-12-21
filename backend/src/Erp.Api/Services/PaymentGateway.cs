@@ -23,6 +23,9 @@ public sealed class BillingOptions
 
     public bool HasKeys => RazorpayKeyId.Length > 0 && RazorpayKeySecret.Length > 0;
     public bool UsesTestKeys => RazorpayKeyId.StartsWith("rzp_test_", StringComparison.Ordinal);
+    /// <summary>RAZORPAY_ALLOW_TEST_KEYS=true: a demo deployment may run Production on test keys. Anyone can then get a paid
+    /// plan with Razorpay's test details, so it's for sites without real customers; off, Production refuses test keys.</summary>
+    public bool AllowTestKeysInProduction { get; set; }
 
     public static BillingOptions FromConfiguration(IConfiguration cfg)
     {
@@ -30,6 +33,7 @@ public sealed class BillingOptions
         o.RazorpayKeyId = (cfg["RAZORPAY_KEY_ID"] ?? o.RazorpayKeyId).Trim();
         o.RazorpayKeySecret = (cfg["RAZORPAY_KEY_SECRET"] ?? o.RazorpayKeySecret).Trim();
         o.RazorpayWebhookSecret = (cfg["RAZORPAY_WEBHOOK_SECRET"] ?? o.RazorpayWebhookSecret).Trim();
+        if (cfg["RAZORPAY_ALLOW_TEST_KEYS"] is { } allow) o.AllowTestKeysInProduction = string.Equals(allow.Trim(), "true", StringComparison.OrdinalIgnoreCase);
         var app = new[] { cfg["APP_URL"], o.AppUrl, cfg["Cors:Origins:0"], "http://localhost:5173" }.First(u => !string.IsNullOrWhiteSpace(u))!;
         o.AppUrl = app.Split(',')[0].Trim().TrimEnd('/');
         if (o.ProPrice <= 0 || o.ProMaxPrice <= 0 || o.PeriodDays <= 0 || o.GstPercent < 0)

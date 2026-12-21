@@ -121,6 +121,8 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
+      - key: RAZORPAY_ALLOW_TEST_KEYS
+        sync: false              # true only for a demo site on rzp_test_ keys: anyone can then get a paid plan
       - key: GSP_BASE_URL
         sync: false
 

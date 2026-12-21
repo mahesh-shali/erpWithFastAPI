@@ -203,7 +203,7 @@ new record past the first page looks as if saving failed.
 
 **Paid plans** (README § Plans and payments; `Domain/Billing.cs`, `Services/BillingService.cs`, `PaymentGateway.cs`): Free / Pro (one
 `PlanBundle`) / Pro Max, 30-day payments through Razorpay Payment Links. The plan **is** the paid `plan_payments` rows covering now; never store it
-elsewhere, and only `SettleAsync` (which asks the provider) may mark one paid. Test mode (`rzp_test_` keys in `.env`, read by `dev.sh`; or simulated) adds `EndTestPlansAsync` (back to Free), which must stay refused when `!gateway.IsTest`; the e2e plan tests need `SIMULATE_PAYMENTS=1 ./dev.sh`. Gate a feature with `IBillingService.EnsureAsync(PlanFeature.X)` (402);
+elsewhere, and only `SettleAsync` (which asks the provider) may mark one paid. Test mode (`rzp_test_` keys in `.env`, read by `dev.sh`; or simulated; in Production only with `RAZORPAY_ALLOW_TEST_KEYS=true`, for a demo site) adds `EndTestPlansAsync` (back to Free), which must stay refused when `!gateway.IsTest`; the e2e plan tests need `SIMULATE_PAYMENTS=1 ./dev.sh`. Gate a feature with `IBillingService.EnsureAsync(PlanFeature.X)` (402);
 a new feature goes in `PlanFeature.Available` when its screen ships (a bundle is on sale once all of it is there). **E-invoice / e-way
 bill** (`GstDocumentService`, `GstPayloads`, `GspClient` = ClearTax, table `gst_documents`): the row is committed as Pending under the invoice lock
 *before* the provider is called, never inside the transaction; no answer = stays Pending (live), a refusal = Failed. A live document blocks invoice
