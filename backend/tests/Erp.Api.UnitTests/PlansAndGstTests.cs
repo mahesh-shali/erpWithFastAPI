@@ -48,7 +48,9 @@ public class PlansAndGstTests
             new ConfigurationBuilder().AddInMemoryCollection(v.Select(x => new KeyValuePair<string, string?>(x.Item1, x.Item2))).Build();
         var b = BillingOptions.FromConfiguration(Cfg(("RAZORPAY_KEY_ID", "rzp_test_1"), ("RAZORPAY_KEY_SECRET", "s"), ("APP_URL", ""),
             ("Cors:Origins:0", "https://erp.test/,https://other.test")));
-        b.Should().BeEquivalentTo(new { HasKeys = true, UsesTestKeys = true, AppUrl = "https://erp.test", ProPrice = 999m, ProMaxPrice = 2499m });
+        b.Should().BeEquivalentTo(new { HasKeys = true, UsesTestKeys = true, AllowTestKeysInProduction = false, AppUrl = "https://erp.test", ProPrice = 999m, ProMaxPrice = 2499m });
+        BillingOptions.FromConfiguration(Cfg(("RAZORPAY_ALLOW_TEST_KEYS", " TRUE "))).AllowTestKeysInProduction.Should().BeTrue();
+        BillingOptions.FromConfiguration(Cfg(("RAZORPAY_ALLOW_TEST_KEYS", "yes"))).AllowTestKeysInProduction.Should().BeFalse(); // only "true" opens it
         GspOptions.FromConfiguration(Cfg(("GSP_BASE_URL", "https://api-sandbox.example/"))).Should().BeEquivalentTo(new { BaseUrl = "https://api-sandbox.example", IsSandbox = true });
         FluentActions.Invoking(() => GspOptions.FromConfiguration(Cfg(("GSP_BASE_URL", "http://x.test")))).Should().Throw<InvalidOperationException>();
     }

@@ -344,6 +344,7 @@ ever committed. The migrator then sets up `AI_DB_USER`:
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | api | SMTP login. Gmail: the Gmail address + an App Password (needs 2-Step Verification) |
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | api | Sender address (default `SMTP_USERNAME`) and display name (default `ERP Platform`) |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | api | Razorpay account that collects plan payments. Empty = simulated in Development, off elsewhere. Production refuses test keys |
+| `RAZORPAY_ALLOW_TEST_KEYS` | api | `true` lets Production start with `rzp_test_` keys, for a demo site without real customers: no money is collected and anyone can get a paid plan with Razorpay's test details. Default off |
 | `APP_URL` | api | Web app address the payment page returns to (default: the first CORS origin) |
 | `Billing__ProPrice` / `Billing__ProMaxPrice` / `Billing__GstPercent` / `Billing__PeriodDays` | api | Plan prices before GST (999 / 2499), GST (18) and length (30 days). Payments already started keep their price |
 | `GSP_BASE_URL` / `GSP_SANDBOX` | api | ClearTax API address (https) for e-invoices and e-way bills; `GSP_SANDBOX=true` marks documents as test ones (default: when the address contains "sandbox" or "staging") |
@@ -881,7 +882,7 @@ documents of that page, and a zoom control; if the template breaks, the last goo
 `RAZORPAY_WEBHOOK_SECRET`. Webhooks can't reach localhost; "check now" does the same.
 
 **Test mode** (`rzp_test_…` keys: Razorpay's real page, no money). Put `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the env file you start with: `.env` for `dev.sh`,
-`.env.development` for `run-local.sh`, `.env.local` for `local.sh`. These files are gitignored; production refuses test keys and `dev.sh` refuses live ones.
+`.env.development` for `run-local.sh`, `.env.local` for `local.sh`. These files are gitignored; production refuses test keys (unless `RAZORPAY_ALLOW_TEST_KEYS=true`, for a demo site) and `dev.sh` refuses live ones.
 Settings › Plan & billing then shows a *Test mode* box: how to pay (mobile 9000090000, Netbanking, any bank, *Success*), what the plan opens, and
 **Back to Free** (`POST /api/billing/test/end-plans`, refused with live keys) to compare the plans. Without keys, or with `SIMULATE_PAYMENTS=1 ./dev.sh`,
 payments are simulated; `billing.spec.ts` and `banking.spec.ts` need that.

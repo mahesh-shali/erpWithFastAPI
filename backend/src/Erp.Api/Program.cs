@@ -41,9 +41,10 @@ if (builder.Environment.IsProduction())
         throw new InvalidOperationException("Demo seed data (known admin password) is not allowed in Production.");
     if (cfg.GetValue("Database:MigrateOnStartup", false))
         throw new InvalidOperationException("Run migrations as a one-off job (--migrate), not on every Production pod.");
-    // Test keys accept made-up cards: anyone could unlock a paid plan for nothing.
-    if (billingOptions.UsesTestKeys)
-        throw new InvalidOperationException("Production is using Razorpay test keys. Set the live RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET or leave them empty.");
+    // Test keys accept made-up cards: anyone could unlock a paid plan for nothing. A demo site may say so explicitly.
+    if (billingOptions.UsesTestKeys && !billingOptions.AllowTestKeysInProduction)
+        throw new InvalidOperationException("Production is using Razorpay test keys. Set the live RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET, leave them empty, "
+            + "or, for a demo site without real customers, set RAZORPAY_ALLOW_TEST_KEYS=true.");
 }
 
 // ---------- Data ----------
@@ -293,6 +294,8 @@ if (!string.IsNullOrWhiteSpace(redis)) hc.AddRedis(redis, tags: ["ready"]);
 var app = builder.Build();
 if (!emailOptions.IsConfigured)
     app.Logger.LogWarning("SMTP is not fully configured (SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD): new-device sign-in alerts are only logged, not emailed.");
+if (app.Environment.IsProduction() && billingOptions.UsesTestKeys)
+    app.Logger.LogWarning("Razorpay TEST keys in Production (RAZORPAY_ALLOW_TEST_KEYS=true): no money is collected and anyone can get a paid plan.");
 
 // ---------- Database (code-first) ----------
 // `dotnet Erp.Api.dll --migrate [--seed]` applies EF Core migrations (and demo data), then exits.
