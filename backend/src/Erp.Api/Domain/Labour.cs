@@ -127,6 +127,8 @@ public class LabourInvoice : ITenantOwned
     public string? BillingAddress { get; set; }
     public string? BillingTaxId { get; set; }
     public string? BillingState { get; set; }
+    /// <summary>Customer's country, copied with the state: it decides whether the state is read as an Indian one.</summary>
+    public string? BillingCountry { get; set; }
     public string? Remarks { get; set; }
     public string Status { get; set; } = DocStatus.Draft;
     public decimal SubTotal { get; set; }

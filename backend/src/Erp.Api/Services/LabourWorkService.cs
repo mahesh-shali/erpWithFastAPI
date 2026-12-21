@@ -416,12 +416,12 @@ public sealed class LabourInvoiceService(ErpDbContext db, IStockPosting posting,
             .Include(x => x.Lines.OrderBy(l => l.LineNo)).ThenInclude(l => l.Product!).ThenInclude(p => p.Uom)
             .AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Labour invoice not found.");
         var company = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrganizationId)
-            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId)).SingleAsync(ct);
+            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId, o.City, o.PostalCode)).SingleAsync(ct);
         var createdBy = await db.Users.AsNoTracking().Where(u => u.Id == i.CreatedByUserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         var order = i.LabourChallan!.LabourWorkOrder!;
         return new LabourInvoiceDto(i.Id, i.Number, i.Status, i.LabourChallanId, i.LabourChallan.Number, order.Id, order.Number, order.CustomerDcNo,
             i.CustomerId, i.Customer!.Name, i.InvoiceDate, i.DueDate, i.BillingName, i.BillingAddress, i.BillingTaxId, i.BillingState, i.Remarks,
-            i.SubTotal, i.TaxTotal, i.RoundOff, i.GrandTotal, SalesInvoiceService.IsInterState(company.State, i.BillingState),
+            i.SubTotal, i.TaxTotal, i.RoundOff, i.GrandTotal, SalesInvoiceService.IsInterState(company.State, i.BillingState, i.BillingCountry),
             AmountInWords.Rupees(i.GrandTotal),
             i.Lines.GroupBy(l => l.TaxRate).OrderBy(g => g.Key).Select(g => new TaxSummaryRow(g.Key, g.Sum(l => l.Amount), g.Sum(l => l.TaxAmount))).ToList(),
             company, createdBy, i.CreatedAt, i.SubmittedAt, i.CancelledAt,
@@ -511,6 +511,7 @@ public sealed class LabourInvoiceService(ErpDbContext db, IStockPosting posting,
         {
             var i = await db.LockAsync<LabourInvoice>("labour_invoices", id, "Labour invoice not found.", ct);
             if (i.Status != DocStatus.Submitted) throw new DomainException("Only issued labour invoices can be cancelled.");
+            await db.EnsureNotSettledAsync(SettlementKind.LabourInvoice, id, ct);
             await db.LockAsync<LabourChallan>("labour_challans", i.LabourChallanId, "Labour delivery challan not found.", ct);
             var lines = await db.LabourInvoiceLines.AsNoTracking().Where(l => l.LabourInvoiceId == id).ToListAsync(ct);
             var challanLines = await db.LabourChallanLines.Where(l => l.LabourChallanId == i.LabourChallanId).ToDictionaryAsync(l => l.Id, ct);
@@ -559,6 +560,7 @@ public sealed class LabourInvoiceService(ErpDbContext db, IStockPosting posting,
         i.BillingAddress = SalesInvoiceService.PostalAddress(c);
         i.BillingTaxId = c.TaxId;
         i.BillingState = c.State;
+        i.BillingCountry = c.Country;
     }
 
     /// <summary>Checks the request against the challan as it is now (submit checks again under the challan lock).</summary>

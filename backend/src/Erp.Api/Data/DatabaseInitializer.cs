@@ -35,7 +35,13 @@ public static class DatabaseInitializer
             await ConfigureAiLoginAsync(db, cfg, log, ct);
         }
 
-        if (seed) await SeedDemoDataAsync(options, sp.GetRequiredService<IPasswordHasher>(), log, ct);
+        if (seed)
+        {
+            await SeedDemoDataAsync(options, sp.GetRequiredService<IPasswordHasher>(), log, ct);
+            await GstDemoData.SeedAsync(options, sp.GetRequiredService<IPasswordHasher>(), sp.GetRequiredService<TimeProvider>(), log, ct);
+            await BankDemoData.SeedAsync(options, sp.GetRequiredService<TimeProvider>(), log, ct);
+            await JournalDemoData.SeedAsync(options, sp.GetRequiredService<TimeProvider>(), log, ct);
+        }
         await BootstrapOwnerAsync(options, cfg, sp.GetRequiredService<IPasswordHasher>(), log, ct);
     }
 

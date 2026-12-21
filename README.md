@@ -333,6 +333,7 @@ ever committed. The migrator then sets up `AI_DB_USER`:
 | `AiService__GrpcUrl` | api | AI service gRPC address (`Transport=grpc`): `http://host:50051`, or `dns:///host:50051` to round-robin across replicas |
 | `AiService__BaseUrl` | api | AI service origin (`Transport=http`), e.g. `https://erpwithfastapi-ai.onrender.com`. Must be `https://` in Production |
 | `AiService__TimeoutSeconds` | api | Deadline for one AI question (default 90; 300 in Development and in `run-local.sh` when a local model is set) |
+| `AI_TIMEOUT_SECONDS` | `run-local.sh` | Sets `AiService__TimeoutSeconds` for the API it starts (default 90, or 300 when `LOCAL_LLM_BASE_URL` is set) |
 | `Database__MigrateOnStartup` / `Database__SeedDemoData` | api | Migrate/seed when the API boots (dev/tests only) |
 | `Jwt__AccessTokenMinutes` | api | Access-token lifetime (default 15) |
 | `Auth__SessionDays` | api | Login session lifetime (default 14) |
@@ -342,6 +343,10 @@ ever committed. The migrator then sets up `AI_DB_USER`:
 | `SMTP_HOST` / `SMTP_PORT` | api | Mail server for new-device sign-in alerts (`smtp.gmail.com` / `587`). Empty host = alerts are only logged |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | api | SMTP login. Gmail: the Gmail address + an App Password (needs 2-Step Verification) |
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | api | Sender address (default `SMTP_USERNAME`) and display name (default `ERP Platform`) |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | api | Razorpay account that collects plan payments. Empty = simulated in Development, off elsewhere. Production refuses test keys |
+| `APP_URL` | api | Web app address the payment page returns to (default: the first CORS origin) |
+| `Billing__ProPrice` / `Billing__ProMaxPrice` / `Billing__GstPercent` / `Billing__PeriodDays` | api | Plan prices before GST (999 / 2499), GST (18) and length (30 days). Payments already started keep their price |
+| `GSP_BASE_URL` / `GSP_SANDBOX` | api | ClearTax API address (https) for e-invoices and e-way bills; `GSP_SANDBOX=true` marks documents as test ones (default: when the address contains "sandbox" or "staging") |
 | `LOGIN_ALERTS_ENABLED` | api | `false` turns new-device sign-in emails off (default `true`) |
 
 ---
@@ -637,6 +642,7 @@ AI Assistant, read/write/update on Customers and Orders, and nothing in Master. 
 
 Demo logins (fresh database): `admin@demo.com` / `Admin@123` (SuperAdmin), `manager@demo.com` /
 `Manager@123` (Admin), `lead@demo.com` / `Lead@12345` (Manager), `staff@demo.com` / `Staff@1234` (User).
+For GSTR-1, Tally and bank transactions: `gst@demo.com` / `Gst@12345` (SuperAdmin of its own organization on Pro Max).
 
 ## Inventory module
 
@@ -687,6 +693,26 @@ Lookups that several screens need (`/api/stock/stores`, `/uoms`, `/items`) accep
 Next modules (planned, one at a time): Purchase (Vendors, Purchase Orders, Goods Receipt, Bills), Delivery Challans,
 Accounts, and HR. Purchase documents will post stock through the same service.
 
+### Excel upload of masters
+
+**Master › General › Excel Upload** (`/master/excel-upload`, page `master-upload`; Admins and Managers) adds and changes many records at once. The
+screens of the masters link to it ("Upload from Excel").
+
+1. Choose the master (Items, Customers, Vendors, HSN / SAC Codes, Materials, Processes, Machines) and download the empty sheet, or one with the current
+   data to change many records in Excel. Needed columns are blue and marked `*`; the second sheet explains every column, and columns with fixed values
+   have a drop-down.
+2. Choose the filled file. It is only **checked**: errors come with their row and column, and new and changed records are listed with what changes.
+3. **Import** saves it. All rows or none: one error, and nothing is saved.
+
+- A record is found by its SKU or code, customers and vendors by name (ignoring capitals). Records that are there already are left alone unless
+  *Change records that are already there* is ticked; then filled cells replace what is there and **blank cells change nothing**.
+- The rules are those of the master's own screen, and so are the rights: Write on that page to add, Update to change, Read to download the data.
+- A category or HSN / SAC code an item uses and the masters don't have is added; units, materials and processes must exist. A new item without a GST %
+  takes the rate of its code. *Opening stock* only counts for new items (default store, at the opening rate, else the standard cost, else the sales price).
+- Warnings don't stop an import: a GSTIN with a wrong check character or from another state, or one that another customer has too.
+- Own files work too: the headers may be in any order, common other names are understood ("Unit price", "GST No"), and unknown columns are listed and
+  ignored. Limits: `.xlsx`, 3 MB, 5,000 rows, no password. What Excel does to long numbers, dates and leading zeros is reported, not guessed.
+
 ## Sales flow: Customer P.O. → Production → Invoice
 
 Make-to-order: a customer sends a purchase order, we produce it, then invoice (and print) it.
@@ -697,6 +723,9 @@ Make-to-order: a customer sends a purchase order, we produce it, then invoice (a
 | Customers | `/master/customers` | `customers` | Billing details: GSTIN, address, state, PIN, contact, payment terms (days) |
 | Checklists | `/master/checklists` | `checklists` | Master › General: questions of the feasibility study, contract review and risk analysis; "Add standard questions" seeds a starter set |
 | Currencies | `/master/currencies` | `currencies` | Master › General: foreign currencies (3-letter code, not INR) and their ₹ rate per date ("Currency Today"); export invoices take the latest rate on or before their date |
+| Terms & Conditions | `/master/terms` | `terms` | Master › General: standard payment terms (offered on quotations, proforma invoices, purchase orders) and delivery terms (quotations, purchase orders); documents copy the text |
+| Rejection Reasons | `/master/rejection-reasons` | `rejection-reasons` | Master › General: offered on Incoming Inspection, which copies the text |
+| Machine Register | `/maintenance/machines` | `machines` | Maintenance: machine no. (unique), process, make / model / serial no., capacity, location, installed on; a process with machines can't be deleted |
 | Leads | `/sales/leads` | `leads` | Prospects (`LD/001/2026-27`) with follow-up dates: New → Contacted → Qualified → **Converted** (creates or links a customer) / Lost |
 | Customer Enquiries | `/sales/enquiries` | `enquiries` | What a customer asks a price for (`EN/001/2026-27`; master items or described ones, target rate) + **feasibility study**; Open → Quoted / Regretted |
 | Quotations | `/sales/quotations` | `quotations` | Prices offered (`QT/001/2026-27`), from a feasible enquiry or not; authorized in Planning › Authorisation, then Won (a Customer P.O. made from it) / Lost |
@@ -755,6 +784,8 @@ no Work Orders or Sales Invoices; Delivery Challans `VRWU`. `GET /api/customer-p
 | `PUT /api/customer-pos/{id}` on a confirmed P.O. = amendment (`amendmentReason`, lines with `lineId`); `GET /{id}` returns `amendments` (before / after) | customer-pos update |
 | `PUT /api/customer-pos/{id}/contract-review` · `PUT /{id}/risk-analysis` (confirmed P.O.: checklist answers + result) | customer-pos update |
 | `GET/POST /api/materials`, `PUT/DELETE /{id}` · `GET/POST /api/processes`, `PUT/DELETE /{id}` | materials · processes (`GET` also products / bill-of-materials read) |
+| `GET/POST /api/machines`, `PUT/DELETE /{id}` | machines |
+| `GET/POST /api/terms` (`?kind&activeOnly`), `PUT/DELETE /{id}` · `GET/POST /api/rejection-reasons`, `PUT/DELETE /{id}` | terms (`GET` also quotations / proforma-invoices / purchase-orders read) · rejection-reasons (`GET` also incoming-inspection read) |
 | `GET/POST /api/boms` (`?status&productId&search&page`), `GET/PUT/DELETE /{id}`, `POST /{id}/activate` · `/obsolete` · `/revise` | bill-of-materials (activate/obsolete = update, revise = write, delete = draft only) |
 | `GET /api/boms/requirements?productId&quantity` (active BOM scaled to a work order) | bill-of-materials or work-orders read |
 | `GET/POST /api/work-orders`, `PUT/DELETE /{id}`, `POST /{id}/submit`, `POST /{id}/cancel` | work-orders (same pattern) |
@@ -828,6 +859,112 @@ documents of that page, and a zoom control; if the template breaks, the last goo
 | `GET /api/customer-pos/{id}/print?format=` · `GET /api/work-orders/{id}/print?format=` → rendered `template`, `formats` | that page's read |
 
 `format` is `built-in` or a print template id; without it the document's usual format is used.
+
+## Plans and payments: Free, Pro, Pro Max
+**Settings › Plan & billing** (SuperAdmin and Admin). Prices are per 30 days before GST, paid each time; nothing renews by itself.
+
+| Plan | Price | Unlocks |
+|---|---|---|
+| Free | ₹0 | The ERP without the features below |
+| Pro | ₹999 | One option: **E-way bill and e-invoice**, or **GSTR-1 and Tally upload** |
+| Pro Max | ₹2,499 | Everything: both options and **bank transactions** (bank accounts, receipts, expense bills, paying bills) |
+
+- **Paying.** The API creates a Razorpay Payment Link and the page opens in a new tab; no Razorpay script runs inside the ERP, so the CSP
+  is unchanged. A plan starts only when the API has asked Razorpay itself and the amount and reference match: on return to the app,
+  on "I've paid: check now", or from the webhook.
+- **Periods.** Renewing the same plan adds to its end; moving to Pro Max starts at once (no refund of the days left on Pro).
+  The current plan is whatever `plan_payments` rows are paid and cover this moment; it isn't stored anywhere else.
+- **Locked features** answer **402** (`IBillingService.EnsureAsync(PlanFeature.X)`).
+
+**Set up Razorpay:** Dashboard › Account & Settings › API keys gives the key id and secret. Add a webhook to
+`https://<your app>/api/billing/webhook` with the events `payment_link.paid`, `payment_link.expired` and `payment_link.cancelled`, and put its secret in
+`RAZORPAY_WEBHOOK_SECRET`. Webhooks can't reach localhost; "check now" does the same.
+
+**Test mode** (`rzp_test_…` keys: Razorpay's real page, no money). Put `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in the env file you start with: `.env` for `dev.sh`,
+`.env.development` for `run-local.sh`, `.env.local` for `local.sh`. These files are gitignored; production refuses test keys and `dev.sh` refuses live ones.
+Settings › Plan & billing then shows a *Test mode* box: how to pay (mobile 9000090000, Netbanking, any bank, *Success*), what the plan opens, and
+**Back to Free** (`POST /api/billing/test/end-plans`, refused with live keys) to compare the plans. Without keys, or with `SIMULATE_PAYMENTS=1 ./dev.sh`,
+payments are simulated; `billing.spec.ts` and `banking.spec.ts` need that.
+
+### E-invoice and e-way bill
+Two buttons on an **issued** sales invoice. They go to the government portals through ClearTax (`Services/GspClient.cs`); every organization uses
+its **own** ClearTax token, entered in Settings › Plan & billing and stored encrypted (key derived from `JWT_SECRET`: after changing that, enter it again).
+
+- Needed first: Settings › Company (GSTIN, address, city, PIN, state), the customer's GSTIN, address, city, PIN and state, and an HSN code on every item.
+- **E-invoice**: registered customers and exports. The IRN and its QR code are printed on the invoice, above any print template.
+- **E-way bill**: linked to the e-invoice when there is one, else on its own. By road it needs a vehicle, or a transporter who adds it later.
+- **Cancelling** works for 24 hours, e-way bill first, and also after the plan has ended. An invoice with a live document can't be cancelled.
+  The portal never takes an invoice number twice: after cancelling an e-invoice, cancel the invoice and make a new one.
+- **No answer from the portal** leaves the document *Pending*: it may have been registered. Try again after 90 seconds.
+- Without `GSP_BASE_URL` in Development the numbers are simulated and marked as test documents, also on the print.
+
+### GSTR-1 and Tally upload
+**Reports › GST & Tally** (Admin and Manager by default). Both are worked out from the issued documents each time; nothing is stored or sent.
+
+- **GSTR-1** (`Services/Gstr1Service.cs`): a month's sales invoices, labour invoices and credit notes as the return's tables 4A, 5, 6A, 7, 8, 9B, 12
+  and 13, a list of what to correct, and the JSON file for the portal (Returns › GSTR-1 › Prepare offline › Upload). Errors (no HSN code, an invalid
+  GSTIN, a state that isn't one) stop the file; warnings don't. Items at 0% are reported as nil rated.
+- **Not in the file:** amendments of earlier months, advances, reverse charge, SEZ and deemed exports, e-commerce sales, exempt and non-GST supplies,
+  cess, delivery challans in table 13. Enter those on the portal.
+- **Tally upload** (`Services/TallyService.cs`): sales, labour invoices, credit notes, purchase and expense bills, debit notes, receipts, payments and
+  transfers (Contra) as accounting vouchers (no stock), in two files for TallyPrime's Import: ledgers first, then vouchers. The ledger names are shown on
+  the screen and must match Tally's. Debit notes for rejected goods are left out: the bill books only the accepted ones.
+- **Money in the Tally file.** Receipts and payments settle the invoice or vendor bill by its number (*Agst Ref*); the rest is an *Advance* under the
+  receipt's own number. Each bank account, cash box, expense and other income is a ledger of its own. Deductions go to one ledger for customers and one for
+  vendors, because the ERP doesn't know TDS from bank charges. Not sent: opening balances, ticks of the bank statement, and an advance adjusted after its import.
+- **Check before relying on them.** GSTN publishes no schema for the offline file: it follows what is known of GST Offline Tool 3.2.4
+  (`Gstr1Return.ToolVersion`). The Tally file follows Tally's published samples. Neither has been accepted by the real portal or a real Tally yet.
+
+**Dummy data.** The dev seed also creates *GST Demo Valves Pvt Ltd* (`gst@demo.com` / `Gst@12345`, on Pro Max; `Data/GstDemoData.cs`), also in a database
+that already has Demo Corp. The month before seeding has a document for every GSTR-1 table and a purchase with a debit note; the month of seeding has an
+invoice with mistakes. To get it again for newer months, start from an empty database.
+
+## Accounts: bank transactions, receipts, payments
+Menu **Accounts** (Admin and Manager by default; Managers don't cancel, and only see the bank accounts). Recording needs Pro Max. **It keeps the books;
+it never moves money**: pay in your bank's own app and record it here.
+
+| Screen | What it does |
+|---|---|
+| Banking › **Bank Accounts** | Bank accounts and cash boxes with an opening balance and date. Balances are worked out, never stored |
+| Banking › **Bank Transactions** | An account's statement with running balance, transfers between accounts, and ticking off what the bank's own statement shows |
+| Receipts › **Receipts** | Invoices to collect; money from a customer against sales and labour invoices, or other income |
+| Payments › **Expense Bills** | Vendors' bills without a purchase order (rent, electricity, services) with GST: `EXP/001/2026-27` |
+| Payments › **Payments** | Bills to pay; money to a vendor against purchase and expense bills, or a direct expense such as bank charges |
+| Vouchers › **Journal Vouchers** | Entries no document makes: opening capital, depreciation, provisions, corrections (`JV/001/2026-27`), and your own ledgers for them |
+| Ledgers › **General Ledger** | Trial balance by group, and each customer's, vendor's and account's entries with running balance; CSV for Excel |
+| Financial Statements › **Profit & Loss**, **Balance Sheet** | Gross and net profit of a period, and what the business owns and owes on a day, with the value of the stock; every figure leads to its ledger; CSV for Excel |
+
+- **What is open** = total − credit / debit notes − receipts / payments (`Services/Settlements.cs`). *Rejection* debit notes don't count: a purchase
+  bill books only accepted goods, so the rejected ones were never owed. An issued invoice or booked bill shows this with a button to record the rest.
+- **TDS / deduction** settles a document without money: tax withheld, charges the payer's bank kept, a small difference written off.
+- **Advances.** What isn't set against a document is an advance; **Adjust** on the receipt or payment sets it against documents later, or corrects a mistake.
+- **No drafts.** An entry counts when it is saved. A wrong amount is cancelled and entered again; the cancelled one keeps its number. An entry that
+  is ticked off needs the tick taken off first, and an invoice or bill can't be cancelled while money is set against it.
+- **After the plan ends** everything stays readable, can be ticked off and cancelled; nothing new can be recorded.
+- **General Ledger** (`Services/GeneralLedgerService.cs`, `GET /api/ledger`, `/api/ledger/statement`; in every plan) is worked out from the issued documents
+  each time, from the same entries as the Tally file (`Services/AccountingBooks.cs`). Dates lie in one financial year: income and expenses start each 1 April
+  at nothing and earlier years are in *Profit & Loss A/c*. *Difference in opening balances* is the other side of the bank accounts' opening balances. Stock is
+  not valued in it; the two statements below add it.
+- **Profit & Loss and Balance Sheet** (`Services/FinancialStatementService.cs`, `GET /api/financial-statements/profit-and-loss`, `/balance-sheet`; in every plan)
+  are the ledger's balances plus the value of the stock at cost (`Services/StockValues.cs`). Nothing is stored, so a back-dated document changes an earlier
+  year's figures too. How stock counts:
+  - goods on a delivery challan that isn't invoiced yet, and material at a subcontractor, are still the organization's stock;
+  - goods in a store without the vendor's bill are a cost and a liability (*Goods received, not billed yet*) at the purchase order's rate;
+  - opening stock, stock receipts and upward corrections were not bought here: they are the owner's capital (*Stock put in without a purchase*), never profit.
+    Issues and downward corrections are a cost;
+  - a cancelled document counts on no day, as in the ledger; Sales Orders take stock out without a sale, and the screen says so;
+  - depreciation and income tax count once booked with a journal voucher; a work order's *other cost* is part of the stock's value, so book the wages as an expense too.
+- **Journal Vouchers** (`Services/JournalService.cs`, `api/journal-vouchers`; in every plan): two or more ledgers, debits equal to credits, no drafts; a mistake is
+  cancelled and booked again as a copy. Not on bank accounts and cash boxes (that money goes through Receipts, Payments or a transfer, or their statement would be
+  wrong). On a customer or vendor it changes the ledger balance but settles no invoice or bill, so *Invoices to collect* / *Bills to pay* stay as they are.
+- **Own ledgers** (Machinery, Depreciation, …) belong to one of Tally's groups. A receipt, payment or expense bill typed with the same name is booked on it too, which
+  is how a bought machine becomes a fixed asset instead of an expense. Vouchers on *Difference in opening balances* are left out of the Tally file.
+- **Heads that are no income or expense:** *Capital introduced* and *Drawings* go to Capital Account, *Loan received*, *Loan repaid* and *Loan repayment* to Loans.
+- **Not included:** paying through the bank, importing the bank's statement file, TDS challans and certificates, payments in foreign currency (exports are
+  settled in rupees; book the exchange difference as a deduction) and refunds to customers against an invoice.
+
+**Dummy data** (`Data/BankDemoData.cs`, and `JournalDemoData.cs` for two journal vouchers): the GST demo organization (`gst@demo.com`) gets a bank account, a cash box, a full and a part payment, an advance, TDS,
+two expense bills and a transfer. It is added once, also to an existing database, while that organization has no bank account.
 
 ## Messages: end-to-end encrypted chat
 
@@ -942,7 +1079,8 @@ There are three independent layers, and any one of them stops a bad query:
 2. **Row-Level Security**: every query runs in a transaction with `app.org_id` set from the JWT.
    Postgres itself filters rows, so even `WHERE organization_id = '<other tenant>'` returns nothing.
 3. **SQL guard** (`ai-service/app/sql_guard.py`, sqlglot AST): single `SELECT` only, allow-listed tables,
-   blocked functions (`pg_sleep`, `pg_read_file`, `set_config`, …), comments stripped, hard `LIMIT`.
+   allow-listed functions (`ALLOWED_FUNCTIONS`; anything else is refused, because some Postgres built-ins run SQL given as
+   text and could change `app.org_id`), comments stripped, hard `LIMIT`.
 
 Layers 1 and 2 are created by the `AddRowLevelSecurityAndAiRole` migration. Only the first 50 rows
 go to the LLM. The UI gets up to 500.

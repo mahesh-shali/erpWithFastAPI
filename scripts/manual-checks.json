@@ -508,6 +508,59 @@
     ]
   },
   {
+    "screen": "Machines, Terms & Conditions, Rejection Reasons, States",
+    "login": "admin@demo.com, then lead@demo.com (Manager) and staff@demo.com",
+    "url": "http://localhost:5173/maintenance/machines",
+    "checks": [
+      {
+        "title": "Machine register",
+        "steps": [
+          "Open Maintenance › Machines › Machine Register; Add cnc-01 (CNC lathe) with process TURN",
+          "In Master › Engineering › Processes delete TURN"
+        ],
+        "expect": "The number is saved as CNC-01 with its process; TURN can't be deleted while a machine does it.",
+        "auto": "GeneralMasterTests › Machines_name_their_process_and_protect_it; GeneralMasterPages.test.tsx"
+      },
+      {
+        "title": "Rejection reasons on the inspection",
+        "steps": [
+          "Open Master › General › Rejection Reasons; add Dents",
+          "Inspect a GRN, accept less than received and click the Reason field",
+          "Delete Dents and reopen the inspection"
+        ],
+        "expect": "Dents is offered (other text can still be typed); the inspection keeps it after the reason is deleted.",
+        "auto": "GeneralMasterTests; e2e screens.spec.ts › General masters"
+      },
+      {
+        "title": "Standard terms on documents",
+        "steps": [
+          "Open Master › General › Terms & Conditions; add a Payment and a Delivery term",
+          "Open a new quotation, proforma invoice and purchase order and click their terms fields"
+        ],
+        "expect": "Payment terms are offered on all three, delivery terms on quotations and purchase orders; inactive ones aren't offered.",
+        "auto": "GeneralMasterPages.test.tsx; e2e screens.spec.ts › General masters"
+      },
+      {
+        "title": "States and the GST split",
+        "steps": [
+          "Edit a customer of your own state: type its short form (e.g. MH) as State, save",
+          "Raise an invoice for them"
+        ],
+        "expect": "The state is saved as Maharashtra and the invoice shows CGST + SGST, not IGST.",
+        "auto": "IndianStatesTests; SalesRulesTests › Different_states_mean_igst"
+      },
+      {
+        "title": "Rights",
+        "steps": [
+          "As lead@demo.com open the three screens",
+          "As staff@demo.com open them"
+        ],
+        "expect": "The Manager adds and edits without Delete; staff only read terms and reasons and don't see the Machine Register.",
+        "auto": "GeneralMasterTests › Rights_and_tenancy"
+      }
+    ]
+  },
+  {
     "screen": "Bills of Materials",
     "login": "admin@demo.com, then staff@demo.com",
     "url": "http://localhost:5173/production/bom",
@@ -762,8 +815,8 @@
     "checks": [
       {
         "title": "Three-level menu",
-        "steps": ["Expand Accounts › Receipts", "Click Receipts"],
-        "expect": "A 'Coming soon' card with the breadcrumb Accounts › Receipts › Receipts.",
+        "steps": ["Expand Production › Shop Floor", "Click Job Cards"],
+        "expect": "A 'Coming soon' card with the breadcrumb Production › Shop Floor › Job Cards.",
         "auto": "permissions.test.tsx › 3-level side menu"
       },
       {
@@ -1259,6 +1312,172 @@
         "steps": ["Sign in as manager@demo.com (Admin), lead@demo.com (Manager) or staff@demo.com", "Open Settings"],
         "expect": "No Print templates tab (Admins still have Company); invoices they may read still print with the organization's layout.",
         "auto": "PrintTemplatesTests › Only the superadmin manages templates; e2e print-templates.spec.ts › Admin role"
+      }
+    ]
+  },
+  {
+    "screen": "Settings › Plan & billing; E-Invoice and E-Way Bill",
+    "login": "admin@demo.com",
+    "url": "http://localhost:5173/settings/billing",
+    "checks": [
+      {
+        "title": "Locked on Free, unlocked by paying",
+        "steps": ["Open an issued sales invoice on the Free plan and click E-Invoice", "Choose Pro, open the payment page, pay (simulated without Razorpay keys)", "Come back and open the invoice again"],
+        "expect": "Both buttons show a lock and lead to the plans; after the payment the plan is Pro for 30 days and the buttons work. Managers see the lock without a link.",
+        "auto": "PlansAndGstDocumentTests; InvoiceGst.test.tsx; e2e billing.spec.ts"
+      },
+      {
+        "title": "Razorpay test keys",
+        "steps": ["Put RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET (rzp_test_…) in .env and restart dev.sh", "Pay once (mobile 9000090000, Netbanking, any bank, Success), and abandon a second payment", "Click I've paid: check now", "Click Back to Free in the Test mode box"],
+        "expect": "The Razorpay page shows the price with GST; only the finished payment starts a plan; the abandoned one stays Waiting and expires after an hour. Back to Free locks the features again."
+      },
+      {
+        "title": "ClearTax sandbox",
+        "steps": ["Set GSP_BASE_URL to the sandbox and save your token in Plan & billing", "Register an e-invoice and an e-way bill, print, then cancel both"],
+        "expect": "The portal's numbers appear, the print carries the QR code and TEST DOCUMENT, and the e-way bill must be cancelled before the e-invoice."
+      }
+    ]
+  },
+  {
+    "screen": "Reports › GSTR-1 and Tally Upload",
+    "login": "gst@demo.com (Gst@12345)",
+    "url": "http://localhost:5173/reports/gstr1",
+    "checks": [
+      {
+        "title": "Figures against the documents",
+        "steps": ["Choose the month before the demo data was seeded", "Open a few documents from the list and compare", "Download the JSON"],
+        "expect": "Tables 4A to 9B, 12 and 13 are filled; the net taxable value is ₹4,06,199.50 in the summary and in the HSN table.",
+        "auto": "Gstr1AndTallyTests; GstReturnPages.test.tsx; e2e gst-returns.spec.ts"
+      },
+      {
+        "title": "Mistakes stop the file",
+        "steps": ["Choose the next month", "Follow the links of the two errors"],
+        "expect": "A missing HSN code and an invalid GSTIN are listed and Download JSON is off.",
+        "auto": "Gstr1AndTallyTests; e2e gst-returns.spec.ts"
+      },
+      {
+        "title": "GST portal or Offline Tool",
+        "steps": ["With a real company's month, upload the JSON on the portal (Prepare offline) or open it in the GST Offline Tool", "Compare the summary; don't file from a test"],
+        "expect": "Accepted without errors, with the same totals. The demo GSTINs don't exist, so the portal refuses the demo file."
+      },
+      {
+        "title": "Import into TallyPrime",
+        "steps": ["Create an empty test company (Educational mode is enough: the demo data is dated the 1st and 2nd)", "In Tally Upload download both files; import Masters, then Transactions", "Open the Day Book and the Trial Balance"],
+        "expect": "19 vouchers with the ERP's numbers, no import errors, and the trial balance agrees. Bills outstanding: SI-00002 and the rent bill BE/112 are settled."
+      }
+    ]
+  },
+  {
+    "screen": "Accounts › Journal Vouchers",
+    "login": "gst@demo.com (Gst@12345)",
+    "url": "http://localhost:5173/accounts/journal-vouchers",
+    "checks": [
+      {
+        "title": "Book and cancel",
+        "steps": ["New journal voucher; add the ledger Depreciation (Indirect Expenses) with New ledger, and Machinery (Fixed Assets)", "Enter a debit and a smaller credit", "Make them equal and book it", "Open the ledger from the voucher; go back and cancel the voucher"],
+        "expect": "Book voucher stays off until both sides are equal. The entry is in both ledgers, and gone after cancelling.",
+        "auto": "JournalVoucherTests; JournalPages.test.tsx; e2e journal.spec.ts"
+      },
+      {
+        "title": "Opening balances",
+        "steps": ["Open JV/001 and then the General Ledger"],
+        "expect": "Difference in opening balances closes at ₹0.00 and Owner's capital at ₹2,60,000.00 Cr.",
+        "auto": "JournalVoucherTests"
+      }
+    ]
+  },
+  {
+    "screen": "Accounts › General Ledger",
+    "login": "gst@demo.com (Gst@12345)",
+    "url": "http://localhost:5173/accounts/ledger",
+    "checks": [
+      {
+        "title": "Trial balance",
+        "steps": ["Open Accounts › Ledgers › General Ledger", "Compare HDFC Current and Cash box with Bank Accounts", "Compare Sundry Debtors with what is open under Receipts, less the advances"],
+        "expect": "Total Dr equals Total Cr in every column, and the figures are the same as on the other screens.",
+        "auto": "GeneralLedgerTests; LedgerPage.test.tsx; e2e ledger.spec.ts"
+      },
+      {
+        "title": "One ledger",
+        "steps": ["Click a customer, then one of its invoices, then go back", "Download CSV and open it in Excel"],
+        "expect": "The running balance ends at the trial balance's figure; the dates are kept; Excel shows names and amounts in their own columns."
+      }
+    ]
+  },
+  {
+    "screen": "Master › General › Excel Upload",
+    "login": "admin@demo.com (Admin@123)",
+    "url": "http://localhost:5173/master/excel-upload",
+    "checks": [
+      {
+        "title": "New items",
+        "steps": ["Download the empty sheet for Items and open it in Excel", "Fill in two items, one of them with the text abc as sales price", "Save, choose the file, correct the price, save and choose it again", "Click Import 2 records, then Open Items"],
+        "expect": "Excel opens the file without a repair message and offers drop-downs for Unit and Item type. The first check names row and column and offers no import; after the correction both items are saved with their opening stock.",
+        "auto": "MasterUploadTests; ExcelUploadPage.test.tsx; e2e master-upload.spec.ts"
+      },
+      {
+        "title": "Change prices in Excel",
+        "steps": ["Download with current data", "Change one sales price and blank another cell", "Choose the file, then tick Change records that are already there"],
+        "expect": "Without the tick every row is left out. With it one record changes, shown as old → new price; the blank cell changes nothing."
+      },
+      {
+        "title": "Who may use it",
+        "steps": ["Sign in as staff@demo.com", "Open Customers"],
+        "expect": "No Excel Upload in the menu and no Upload from Excel link.",
+        "auto": "MasterUploadTests; ExcelUploadPage.test.tsx"
+      }
+    ]
+  },
+  {
+    "screen": "Accounts › Profit & Loss and Balance Sheet",
+    "login": "gst@demo.com (Gst@12345)",
+    "url": "http://localhost:5173/accounts/balance-sheet",
+    "checks": [
+      {
+        "title": "Demo figures",
+        "steps": ["Open Accounts › Financial Statements › Balance Sheet", "Click This financial year", "Compare the closing stock with Inventory › Stock Details"],
+        "expect": "On fresh demo data: total assets equal total liabilities, closing stock ₹7,13,200.00, gross profit ₹2,01,249.50, net profit ₹1,47,163.70 on both screens.",
+        "auto": "FinancialStatementTests; StatementPages.test.tsx; e2e statements.spec.ts"
+      },
+      {
+        "title": "Reading it",
+        "steps": ["Untick Show every account", "Click a customer or Sales, then go back", "Choose an earlier financial year", "Download CSV and open it in Excel"],
+        "expect": "Only groups remain; the ledger opens with the same dates and Back returns; an empty year says so; Excel shows amounts as numbers."
+      }
+    ]
+  },
+  {
+    "screen": "Accounts › Bank accounts, receipts, payments, expense bills, bank transactions",
+    "login": "gst@demo.com (Gst@12345)",
+    "url": "http://localhost:5173/accounts/bank-transactions",
+    "checks": [
+      {
+        "title": "Demo figures",
+        "steps": ["Open Bank Transactions, account HDFC Current", "Open Receipts and Payments"],
+        "expect": "₹2,74,579.00 in the books, ₹2,89,129.00 should be at the bank, 4 not ticked off. ₹34,874.00 is open on PB/001 and ₹12,450.00 on EXP/002.",
+        "auto": "BankingTests; AccountsPages.test.tsx"
+      },
+      {
+        "title": "Pay a bill",
+        "steps": ["Click Pay next to a bill; enter part of it and some TDS", "Open the bill from the payment", "Cancel the payment"],
+        "expect": "The bill shows what is still to pay; after the cancellation all of it is open again. While it is paid, the bill can't be cancelled.",
+        "auto": "BankingTests; e2e banking.spec.ts"
+      },
+      {
+        "title": "Use an advance",
+        "steps": ["Receipts › Show: With an advance left", "Open the receipt of Anand Farms and click Adjust", "Set ₹25,000 against SI-00004 and save"],
+        "expect": "The advance is used up and SI-00004 has ₹25,000 less to come; the bank balance stays the same."
+      },
+      {
+        "title": "Compare with the bank",
+        "steps": ["Tick the transactions the bank's statement shows, with the bank's date", "Record a transfer to the cash box"],
+        "expect": "“Should be at the bank” follows the ticks; a transfer appears in both accounts, and the cash box has nothing to tick."
+      },
+      {
+        "title": "After the plan",
+        "steps": ["Sign in to an organization on Free", "Open Payments"],
+        "expect": "The page says Pro Max is needed and hides the buttons; entries made while it was paid can still be read and cancelled.",
+        "auto": "BankingTests; AccountsPages.test.tsx"
       }
     ]
   }

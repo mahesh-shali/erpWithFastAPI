@@ -62,7 +62,7 @@ describe('Incoming inspection form', () => {
     ]);
     const accepted = await screen.findByRole('spinbutton', { name: 'Accepted RM-1' });
     expect(accepted).toHaveValue(10);
-    expect(screen.getByRole('textbox', { name: 'Reason RM-1' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Reason RM-1' })).toBeDisabled();
 
     await userEvent.clear(accepted);
     await userEvent.type(accepted, '8');
@@ -71,7 +71,7 @@ describe('Incoming inspection form', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('RM-1: give the reason');
     expect(calls(fetch).some((c) => c.startsWith('PUT'))).toBe(false);
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Reason RM-1' }), 'Dents');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Reason RM-1' }), 'Dents');
     await userEvent.type(screen.getByLabelText('Remarks'), 'Checked');
     await userEvent.click(screen.getByRole('button', { name: 'Save inspection' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Inspection saved');

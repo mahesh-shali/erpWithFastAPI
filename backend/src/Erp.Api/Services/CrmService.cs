@@ -164,7 +164,7 @@ public sealed class LeadService(ErpDbContext db, IStockPosting posting, ITenantC
         x.Phone = Clean(req.Phone);
         x.Email = Clean(req.Email);
         x.City = Clean(req.City);
-        x.State = Clean(req.State);
+        x.State = IndianStates.Normalize(req.State);
         x.Source = Clean(req.Source);
         x.Requirement = Clean(req.Requirement);
         x.NextFollowUp = req.NextFollowUp;

@@ -64,8 +64,9 @@ public class CustomersController(ErpDbContext db) : ControllerBase
     {
         if (await db.CustomerPos.AnyAsync(p => p.CustomerId == id, ct) || await db.SalesInvoices.AnyAsync(i => i.CustomerId == id, ct)
             || await db.SalesQuotations.AnyAsync(q => q.CustomerId == id, ct) || await db.CustomerEnquiries.AnyAsync(e => e.CustomerId == id, ct)
-            || await db.Leads.AnyAsync(l => l.CustomerId == id, ct))
-            throw new ConflictException("This customer has leads, enquiries, quotations, P.O.s or invoices and can't be deleted.");
+            || await db.Leads.AnyAsync(l => l.CustomerId == id, ct) || await db.BankTransactions.AnyAsync(t => t.CustomerId == id, ct)
+            || await db.JournalLines.AnyAsync(l => l.CustomerId == id, ct))
+            throw new ConflictException("This customer has leads, enquiries, quotations, P.O.s, invoices, receipts or journal vouchers and can't be deleted.");
         var deleted = await db.Customers.Where(c => c.Id == id).ExecuteDeleteAsync(ct);
         if (deleted == 0) return NotFound();
         return NoContent();
@@ -73,7 +74,7 @@ public class CustomersController(ErpDbContext db) : ControllerBase
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    private static void Apply(Customer c, UpsertCustomerRequest req)
+    internal static void Apply(Customer c, UpsertCustomerRequest req)
     {
         c.Name = req.Name.Trim();
         c.Email = Clean(req.Email);
@@ -83,7 +84,7 @@ public class CustomersController(ErpDbContext db) : ControllerBase
         c.ContactPerson = Clean(req.ContactPerson);
         c.TaxId = Clean(req.TaxId)?.ToUpperInvariant();
         c.Address = Clean(req.Address);
-        c.State = Clean(req.State);
+        c.State = IndianStates.Normalize(req.State, req.Country);
         c.PostalCode = Clean(req.PostalCode);
         c.PaymentTermsDays = req.PaymentTermsDays;
     }

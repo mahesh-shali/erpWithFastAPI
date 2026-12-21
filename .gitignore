@@ -20,3 +20,6 @@ pgConnect.json
 
 # Combined test report (node scripts/test-report.mjs)
 test-reports/
+
+# Local run logs (dev.sh, run-local.sh, model server)
+*.log

@@ -240,6 +240,9 @@ public class PurchaseBill : ITenantOwned
     public string Number { get; set; } = default!;
     public Guid VendorId { get; set; }
     public Vendor? Vendor { get; set; }
+    /// <summary>Vendor's state and country, copied on save and on submit: they decide CGST + SGST or IGST, so a later edit of the vendor can't change it.</summary>
+    public string? VendorState { get; set; }
+    public string? VendorCountry { get; set; }
     /// <summary>Our booking date (sets the financial year of the number).</summary>
     public DateOnly BillDate { get; set; }
     public string VendorInvoiceNo { get; set; } = default!;
@@ -312,6 +315,9 @@ public class DebitNote : ITenantOwned
     public string Kind { get; set; } = DebitNoteKind.Rejection;
     public Guid VendorId { get; set; }
     public Vendor? Vendor { get; set; }
+    /// <summary>Vendor's state and country, copied on save and on submit: they decide CGST + SGST or IGST, so a later edit of the vendor can't change it.</summary>
+    public string? VendorState { get; set; }
+    public string? VendorCountry { get; set; }
     public DateOnly NoteDate { get; set; }
     /// <summary>Why the vendor is debited (printed on the note).</summary>
     public string Reason { get; set; } = default!;

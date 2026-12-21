@@ -69,7 +69,7 @@ public sealed class EngineeringMasterService(ErpDbContext db, IDistributedCache 
         await db.SaveChangesAsync(ct);
     }
 
-    private static void Apply(Material m, UpsertMaterialRequest req)
+    internal static void Apply(Material m, UpsertMaterialRequest req)
     {
         m.Name = req.Name.Trim();
         m.Specification = Clean(req.Specification);
@@ -115,11 +115,13 @@ public sealed class EngineeringMasterService(ErpDbContext db, IDistributedCache 
         var p = await db.Processes.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Process not found.");
         var used = await db.BomOperations.Where(o => o.ProcessId == id).Select(o => o.BomId).Distinct().CountAsync(ct);
         if (used > 0) throw new ConflictException($"{p.Code} is on {used} bill(s) of materials: take it off them or make it inactive.");
+        var machines = await db.Machines.CountAsync(m => m.ProcessId == id, ct);
+        if (machines > 0) throw new ConflictException($"{p.Code} is done by {machines} machine(s): change them first or make it inactive.");
         db.Processes.Remove(p);
         await db.SaveChangesAsync(ct);
     }
 
-    private static void Apply(ManufacturingProcess p, UpsertProcessRequest req)
+    internal static void Apply(ManufacturingProcess p, UpsertProcessRequest req)
     {
         if (!ProcessKind.All.Contains(req.Kind)) throw new DomainException($"Kind must be one of {string.Join(", ", ProcessKind.All)}.");
         p.Name = req.Name.Trim();

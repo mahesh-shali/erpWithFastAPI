@@ -13,6 +13,8 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log) 
             DomainException => (StatusCodes.Status400BadRequest, ex.Message),
             NotFoundException => (StatusCodes.Status404NotFound, ex.Message),
             ConflictException => (StatusCodes.Status409Conflict, ex.Message),
+            PaymentGatewayException => (StatusCodes.Status502BadGateway, ex.Message),
+            PlanRequiredException => (StatusCodes.Status402PaymentRequired, ex.Message),
             ForbiddenException => (StatusCodes.Status403Forbidden, ex.Message),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
         };

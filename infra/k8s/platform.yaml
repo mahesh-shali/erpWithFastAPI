@@ -101,6 +101,7 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/limit-rps: "50"
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-body-size: "5m"   # Excel Upload: a 3 MB workbook as base64
 spec:
   ingressClassName: nginx
   rules:

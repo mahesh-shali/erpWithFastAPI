@@ -26,12 +26,12 @@ public class MaterialsController(IEngineeringMasterService masters) : Controller
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct) { await masters.DeleteMaterialAsync(id, ct); return NoContent(); }
 }
 
-/// <summary>Master › Engineering › Processes. Read also from Bills of Materials (their routing picks processes).</summary>
+/// <summary>Master › Engineering › Processes. Read also from Bills of Materials (routing) and the Machine Register.</summary>
 [ApiController]
 [Route("api/processes")]
 public class ProcessesController(IEngineeringMasterService masters) : ControllerBase
 {
-    [HttpGet, RequireAnyPage(PageKeys.Processes, PageKeys.BillOfMaterials)]
+    [HttpGet, RequireAnyPage(PageKeys.Processes, PageKeys.BillOfMaterials, PageKeys.Machines)]
     public Task<IReadOnlyList<ProcessDto>> List([FromQuery] bool activeOnly = false, CancellationToken ct = default) =>
         masters.ProcessesAsync(activeOnly, ct);
 

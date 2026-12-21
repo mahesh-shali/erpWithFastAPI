@@ -103,6 +103,23 @@ public class PurchaseOrderTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_foreign_vendor_with_an_indian_looking_state_code_is_inter_state()
+    {
+        var s = await Arrange();
+        (await s.C.PutAsJsonAsync("/api/company", new UpdateCompanyRequest("Owner Co", null, "Tamil Nadu", null, null, null)))
+            .EnsureSuccessStatusCode();
+        async Task<bool> InterState(string state, string country)
+        {
+            var v = await s.C.PostAsJsonAsync("/api/vendors", new UpsertVendorRequest("Vendor " + Guid.NewGuid().ToString("N")[..6], State: state, Country: country));
+            v.StatusCode.Should().Be(HttpStatusCode.Created);
+            var vendor = (await v.Content.ReadFromJsonAsync<VendorDto>())!.Id;
+            return (await Create(s, Order(s with { Vendor = vendor }))).IsInterState;
+        }
+        (await InterState("TN", "USA")).Should().BeTrue();     // Tennessee: IGST, not CGST + SGST
+        (await InterState("TN", "India")).Should().BeFalse();  // Tamil Nadu
+    }
+
+    [Fact]
     public async Task Authorising_locks_the_order_and_takes_it_off_the_pending_list()
     {
         var s = await Arrange();

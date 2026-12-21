@@ -78,6 +78,13 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-ERP Platform}
       LOGIN_ALERTS_ENABLED: ${LOGIN_ALERTS_ENABLED:-true}
+      # Paid plans and the GST provider (empty = simulated in Development, off elsewhere)
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      APP_URL: ${APP_URL:-}
+      GSP_BASE_URL: ${GSP_BASE_URL:-}
+      GSP_SANDBOX: ${GSP_SANDBOX:-}
     depends_on:
       migrator: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

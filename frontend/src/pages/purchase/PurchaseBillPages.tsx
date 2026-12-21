@@ -5,6 +5,7 @@ import {
 } from '../../api/client';
 import { usePermissions } from '../../auth/PermissionsContext';
 import { errorText, fmtDate, inr, num, today } from '../inventory/format';
+import { DocumentMoney } from '../accounts/DocumentMoney';
 import { DocPill, Pager, useDocAction } from '../sales/shared';
 import { poTotals } from './PurchaseOrderPages';
 import { BILL_ROUTE, DEBIT_NOTE_ROUTE, GRN_ROUTE } from './routes';
@@ -192,6 +193,7 @@ export function PurchaseBillPage() {
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {notice && <p role="status" className="ok">{notice}</p>}
+      {bill?.status === 'Submitted' && <DocumentMoney kind="purchase-bill" id={bill.id} partyId={bill.vendorId} />}
 
       <form className="card" onSubmit={save} aria-label="Purchase bill">
         <fieldset disabled={!editable || busy} className="form-grid">

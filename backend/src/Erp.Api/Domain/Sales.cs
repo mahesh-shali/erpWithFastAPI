@@ -199,6 +199,8 @@ public class SalesInvoice : ITenantOwned
     public string? BillingTaxId { get; set; }
     /// <summary>Customer's state: same as the company's = CGST + SGST, different = IGST.</summary>
     public string? BillingState { get; set; }
+    /// <summary>Customer's country, copied with the state: it decides whether the state is read as an Indian one.</summary>
+    public string? BillingCountry { get; set; }
     public string? ShippingAddress { get; set; }
     public string? Remarks { get; set; }
     public decimal SubTotal { get; set; }

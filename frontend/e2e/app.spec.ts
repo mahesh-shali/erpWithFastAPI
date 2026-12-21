@@ -72,9 +72,9 @@ test.describe('mobile', () => {
 
     // A page without a screen yet shows Coming soon
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await nav.getByRole('button', { name: 'Accounts' }).click();
-    await nav.getByRole('button', { name: 'Receipts' }).click();
-    await nav.getByRole('link', { name: /Receipts/ }).click();
+    await nav.getByRole('button', { name: 'Production' }).click();
+    await nav.getByRole('button', { name: 'Shop Floor' }).click();
+    await nav.getByRole('link', { name: /Job Cards/ }).click();
     await expect(page.getByRole('heading', { name: 'Coming soon' })).toBeVisible();
     await expect(nav).not.toBeInViewport(); // drawer closes after navigating
   });

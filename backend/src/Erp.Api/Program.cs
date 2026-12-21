@@ -29,6 +29,9 @@ var jwtSecret = cfg["JWT_SECRET"] ?? cfg["Jwt:Secret"]!;
 if (Encoding.UTF8.GetByteCount(jwtSecret) < 32)
     throw new InvalidOperationException("JWT secret must be at least 32 bytes (HS256).");
 
+var billingOptions = BillingOptions.FromConfiguration(cfg);
+var gspOptions = GspOptions.FromConfiguration(cfg);
+
 // ---------- Production guard rails: fail fast on dev defaults ----------
 if (builder.Environment.IsProduction())
 {
@@ -38,6 +41,9 @@ if (builder.Environment.IsProduction())
         throw new InvalidOperationException("Demo seed data (known admin password) is not allowed in Production.");
     if (cfg.GetValue("Database:MigrateOnStartup", false))
         throw new InvalidOperationException("Run migrations as a one-off job (--migrate), not on every Production pod.");
+    // Test keys accept made-up cards: anyone could unlock a paid plan for nothing.
+    if (billingOptions.UsesTestKeys)
+        throw new InvalidOperationException("Production is using Razorpay test keys. Set the live RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET or leave them empty.");
 }
 
 // ---------- Data ----------
@@ -71,7 +77,9 @@ builder.Services.AddHostedService<SessionCleanupService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IItemMasterService, ItemMasterService>();
+builder.Services.AddScoped<IMasterUploadService, MasterUploadService>();
 builder.Services.AddScoped<IEngineeringMasterService, EngineeringMasterService>();
+builder.Services.AddScoped<IGeneralMasterService, GeneralMasterService>();
 builder.Services.AddScoped<IBomService, BomService>();
 builder.Services.AddScoped<IStockPosting, StockPosting>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
@@ -101,6 +109,25 @@ builder.Services.AddScoped<IStockDetailsService, StockDetailsService>();
 builder.Services.AddScoped<IPrintTemplateService, PrintTemplateService>();
 builder.Services.AddScoped<IPrintTemplateScope, PrintTemplateScope>();
 builder.Services.AddScoped<IDocumentPrintService, DocumentPrintService>();
+// Paid plans (Razorpay) and the e-invoices / e-way bills they unlock (GST Suvidha Provider). Without keys both are simulated
+// in Development and in tests; anywhere else they answer "not set up".
+builder.Services.AddSingleton(billingOptions);
+builder.Services.AddSingleton(gspOptions);
+builder.Services.AddSingleton(new GspTokenProtector(jwtSecret));
+var maySimulate = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+if (maySimulate && !billingOptions.HasKeys) builder.Services.AddSingleton<IPaymentGateway, SimulatedGateway>();
+else builder.Services.AddHttpClient<IPaymentGateway, RazorpayGateway>();
+if (maySimulate && gspOptions.BaseUrl.Length == 0) builder.Services.AddSingleton<IGspClient, SimulatedGsp>();
+else builder.Services.AddHttpClient<IGspClient, ClearTaxClient>(c => c.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddScoped<IBillingService, BillingService>();
+builder.Services.AddScoped<IGstDocumentService, GstDocumentService>();
+builder.Services.AddScoped<IGstr1Service, Gstr1Service>();
+builder.Services.AddScoped<ITallyService, TallyService>();
+builder.Services.AddScoped<IGeneralLedgerService, GeneralLedgerService>();
+builder.Services.AddScoped<IFinancialStatementService, FinancialStatementService>();
+builder.Services.AddScoped<IJournalService, JournalService>();
+builder.Services.AddScoped<IBankingService, BankingService>();
+builder.Services.AddScoped<IExpenseBillService, ExpenseBillService>();
 // End-to-end encrypted chat: ciphertext store + live event fan-out (Redis pub/sub across API replicas)
 builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddSingleton<ChatEventBus>();

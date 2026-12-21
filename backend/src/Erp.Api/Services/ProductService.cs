@@ -134,7 +134,7 @@ public sealed class ProductService(ErpDbContext db, IDistributedCache cache, ITe
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     /// <summary><paramref name="category"/> and <paramref name="hsnCode"/> come checked against the masters (<see cref="ItemMasters"/>).</summary>
-    private static void Apply(Product p, UpsertProductRequest req, string? category, string? hsnCode)
+    internal static void Apply(Product p, UpsertProductRequest req, string? category, string? hsnCode)
     {
         (p.Sku, p.Name, p.Category, p.UnitPrice, p.UomId) = (req.Sku, req.Name, category, req.UnitPrice, req.UomId);
         p.ItemType = req.ItemType ?? ItemType.FinishedGood;

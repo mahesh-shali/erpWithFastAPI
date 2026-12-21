@@ -173,6 +173,8 @@ public sealed class PurchaseBillConfiguration : IEntityTypeConfiguration<Purchas
             t.HasCheckConstraint("ck_purchase_bills_charges", "freight >= 0 AND packing_forwarding >= 0 AND insurance >= 0 AND other_charges >= 0");
         });
         e.Property(x => x.Id).HasDefaultValueSql(Sql.NewUuid);
+        e.Property(x => x.VendorState).HasMaxLength(100);
+        e.Property(x => x.VendorCountry).HasMaxLength(100);
         e.Property(x => x.Number).HasMaxLength(30);
         e.Property(x => x.VendorInvoiceNo).HasMaxLength(50);
         e.Property(x => x.Remarks).HasMaxLength(500);
@@ -230,6 +232,8 @@ public sealed class DebitNoteConfiguration : IEntityTypeConfiguration<DebitNote>
             t.HasCheckConstraint("ck_debit_notes_kind", In("kind", DebitNoteKind.All));
         });
         e.Property(x => x.Id).HasDefaultValueSql(Sql.NewUuid);
+        e.Property(x => x.VendorState).HasMaxLength(100);
+        e.Property(x => x.VendorCountry).HasMaxLength(100);
         e.Property(x => x.Number).HasMaxLength(30);
         e.Property(x => x.Kind).HasMaxLength(20);
         e.Property(x => x.Reason).HasMaxLength(200);

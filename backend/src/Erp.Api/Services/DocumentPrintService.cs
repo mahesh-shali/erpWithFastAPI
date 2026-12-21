@@ -99,7 +99,7 @@ public sealed class DocumentPrintService(ErpDbContext db, ITenantContext tenant,
 
     private Task<CompanyDto> CompanyAsync(CancellationToken ct) =>
         db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrganizationId)
-            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId)).SingleAsync(ct);
+            .Select(o => new CompanyDto(o.Name, o.Address, o.State, o.Phone, o.Email, o.TaxId, o.City, o.PostalCode)).SingleAsync(ct);
 
     private async Task<PrintPartyDto> PartyAsync(Guid customerId, CancellationToken ct)
     {

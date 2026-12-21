@@ -116,3 +116,71 @@ def test_sales_flow_tables_follow_their_pages():
                  "WHERE i.status = 'Submitted' GROUP BY c.name", allowed_tables=allowed)
     with pytest.raises(SqlRejected, match="no permission"):
         validate_sql("SELECT count(*) FROM work_orders", allowed_tables=allowed)
+
+
+@pytest.mark.parametrize("call", [
+    # run SQL given as a string: could call set_config('app.org_id', ...) and read another organization
+    "query_to_xml('SELECT 1', true, true, '')",
+    "query_to_xml_and_xmlschema('SELECT set_config(''app.org_id'', ''x'', true)', true, true, '')",
+    "pg_catalog.query_to_xml_and_xmlschema('SELECT 1', true, true, '')",
+    '"query_to_xml_and_xmlschema"(\'SELECT 1\', true, true, \'\')',
+    "query_to_xmlschema('SELECT 1', true, true, '')",
+    "ts_stat('SELECT to_tsvector(name) FROM vendors')",
+    # read any table by name
+    "table_to_xml('vendors', true, true, '')",
+    "schema_to_xml('public', true, true, '')",
+    "database_to_xml(true, true, '')",
+    # anything not on the list
+    "pg_catalog.set_config('app.org_id', 'x', true)",
+    "nextval('some_seq')",
+    "repeat('x', 1000000000)",
+    "some_future_function(1)",
+])
+def test_functions_not_on_the_allow_list_are_rejected(call):
+    for sql in (f"SELECT {call}", f"SELECT name FROM customers WHERE {call} IS NOT NULL",
+                f"WITH x AS (SELECT {call} AS v) SELECT v FROM x"):
+        with pytest.raises(SqlRejected, match="Function not allowed"):
+            validate_sql(sql)
+    with pytest.raises(SqlRejected):
+        validate_sql(f"SELECT * FROM {call}")
+
+
+@pytest.mark.parametrize("expr", [
+    "date_trunc('month', ordered_at)", "to_char(ordered_at, 'YYYY-MM')", "extract(year from ordered_at)", "now()",
+    "current_date - interval '30 days'", "age(ordered_at)", "to_date('2026-04-01', 'YYYY-MM-DD')",
+    "round(total_amount::numeric, 2)", "coalesce(nullif(total_amount, 0), 1)", "trunc(total_amount)", "abs(total_amount)",
+    "CASE WHEN total_amount > 5 AND status = 'x' OR total_amount < 1 THEN 1 ELSE 0 END", "lower(status) || upper(status)",
+    "status ~* 'ship'", "position('a' in status)", "substring(status from 1 for 2)", "concat(status, '-', id)",
+    "count(*) FILTER (WHERE status = 'Shipped')", "string_agg(DISTINCT status, ', ')", "bool_or(total_amount > 5)",
+    "percentile_cont(0.5) WITHIN GROUP (ORDER BY total_amount)", "stddev(total_amount)", "var_samp(total_amount)",
+    "rank() OVER (ORDER BY total_amount)", "lag(total_amount) OVER (ORDER BY ordered_at)",
+    "sum(total_amount) OVER (PARTITION BY status)",
+])
+def test_ordinary_reporting_functions_are_allowed(expr):
+    validate_sql(f"SELECT {expr} FROM orders")
+
+
+@pytest.mark.parametrize("sql", [
+    "WITH products AS (SELECT * FROM products) SELECT count(*) FROM products",  # reads the real table inside
+    "WITH a AS (WITH products AS (SELECT 1 AS x) SELECT * FROM products) SELECT p.* FROM products p",  # out of scope
+    "SELECT (WITH products AS (SELECT 1 AS x) SELECT x FROM products), p.name FROM products p",
+    "(WITH products AS (SELECT 1 AS x) SELECT x FROM products) UNION ALL SELECT unit_price FROM products",
+    "WITH a AS (SELECT * FROM products), products AS (SELECT 1 AS x) SELECT * FROM a",  # named only later
+    'WITH "PRODUCTS" AS (SELECT 1 AS x) SELECT * FROM products',  # quoted: another name
+    "WITH products AS (SELECT 1 AS x) SELECT * FROM public.products",
+])
+def test_cte_name_does_not_open_a_table_the_user_may_not_read(sql):
+    with pytest.raises(SqlRejected, match="no permission"):
+        validate_sql(sql, allowed_tables=frozenset({"customers"}))
+
+
+@pytest.mark.parametrize("sql", [
+    "WITH a AS (SELECT city FROM customers), b AS (SELECT city FROM a) SELECT * FROM b JOIN a ON a.city = b.city",
+    "WITH a AS (SELECT city FROM customers) SELECT city FROM a UNION SELECT city FROM a",
+    "WITH a AS (SELECT city FROM customers) SELECT * FROM (SELECT * FROM A) s WHERE EXISTS (SELECT 1 FROM a)",
+    "WITH customers AS (SELECT city FROM customers) SELECT * FROM customers",
+    "WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 12) SELECT i FROM n",
+    "WITH a AS (SELECT city FROM customers) SELECT * FROM (WITH b AS (SELECT * FROM a) SELECT * FROM b) s",
+])
+def test_ctes_in_scope_are_allowed(sql):
+    validate_sql(sql, allowed_tables=frozenset({"customers"}))

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, type Enquiry, type PagedResult, type Quotation, type QuotationSummary, type UpsertQuotation } from '../../api/client';
+import { TermList, termListId } from '../../components/MasterSuggestions';
 import { usePermissions } from '../../auth/PermissionsContext';
 import { errorText, fmtDate, inr, num, today } from '../inventory/format';
 import { DocPill, ENQUIRY_ROUTE, PO_ROUTE, Pager, QUOTATION_ROUTE, useDocAction, useSalesLookups } from './shared';
@@ -250,8 +251,10 @@ export function QuotationPage() {
           <label>Quotation date<input type="date" required max={today()} value={form.quoteDate} onChange={(e) => setForm({ ...form, quoteDate: e.target.value })} /></label>
           <label>Valid until<input type="date" min={form.quoteDate} value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} /></label>
           <label>Enquiry ref.<input maxLength={50} value={form.enquiryRef} onChange={(e) => setForm({ ...form, enquiryRef: e.target.value })} /></label>
-          <label>Payment terms<input maxLength={200} value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></label>
-          <label>Delivery terms<input maxLength={200} value={form.deliveryTerms} onChange={(e) => setForm({ ...form, deliveryTerms: e.target.value })} /></label>
+          <label>Payment terms<input maxLength={200} list={termListId('Payment')} value={form.paymentTerms}
+            onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /><TermList kind="Payment" /></label>
+          <label>Delivery terms<input maxLength={200} list={termListId('Delivery')} value={form.deliveryTerms}
+            onChange={(e) => setForm({ ...form, deliveryTerms: e.target.value })} /><TermList kind="Delivery" /></label>
         </fieldset>
 
         <div className="table-wrap">

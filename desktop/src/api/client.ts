@@ -335,7 +335,160 @@ export interface UpsertGoodsReceipt {
 }
 
 // ---------- Sales flow: Customer P.O. -> Work Order -> Sales Invoice ----------
-export interface Company { name: string; address: string | null; state: string | null; phone: string | null; email: string | null; taxId: string | null }
+export interface Company { name: string; address: string | null; state: string | null; phone: string | null; email: string | null; taxId: string | null;
+  city?: string | null; postalCode?: string | null }
+
+// ---------- Accounts: bank accounts, receipts, payments, expense bills ----------
+/** Also the URL and the page key. */
+export type MoneyKind = 'receipts' | 'payments';
+export type SettlementKind = 'sales-invoice' | 'labour-invoice' | 'purchase-bill' | 'expense-bill';
+export interface BankAccountLookup { id: string; name: string; accountType: 'Bank' | 'Cash'; openingDate: string; isActive: boolean }
+export interface BankAccount extends BankAccountLookup {
+  bankName: string | null; accountNo: string | null; ifsc: string | null; openingBalance: number; balance: number; clearedBalance: number;
+}
+export type UpsertBankAccount = Omit<BankAccount, 'id' | 'balance' | 'clearedBalance'>;
+/** canRecord: the plan includes bank transactions. */
+export interface BankAccounts { canRecord: boolean; accounts: BankAccount[] }
+export interface Allocation { kind: SettlementKind; documentId: string; amount: number; deduction: number }
+export interface RecordMoney {
+  accountId: string; date: string | null; partyId: string | null; head: string | null; partyName: string | null; mode: string; reference: string | null;
+  amount: number; remarks: string | null; allocations: Allocation[];
+}
+export interface MoneySummary {
+  id: string; number: string; kind: 'Receipt' | 'Payment'; date: string; account: string; party: string | null; head: string | null; mode: string;
+  reference: string | null; amount: number; unallocated: number; status: string;
+}
+export interface Money extends MoneySummary {
+  accountId: string; partyId: string | null; remarks: string | null; clearedOn: string | null; amountInWords: string; createdBy: string | null;
+  createdAt: string; cancelledAt: string | null; allocations: (Allocation & { number: string; date: string; total: number })[];
+}
+export interface OpenItem {
+  kind: SettlementKind; documentId: string; number: string; reference: string | null; date: string; dueDate: string | null; partyId: string; party: string;
+  total: number; noted: number; settled: number; outstanding: number;
+}
+export interface Settlement {
+  total: number; noted: number; settled: number; outstanding: number; entries: { id: string; number: string; date: string; amount: number; deduction: number }[];
+}
+export interface StatementRow {
+  id: string; number: string; kind: 'Receipt' | 'Payment' | 'Transfer'; date: string; details: string; mode: string; reference: string | null;
+  moneyIn: number; moneyOut: number; balance: number; clearedOn: string | null;
+}
+export interface BankStatement {
+  accountId: string; account: string; from: string; to: string; opening: number; moneyIn: number; moneyOut: number; closing: number;
+  bookBalance: number; bankBalance: number; notCleared: number; rows: StatementRow[];
+}
+export interface Transfer {
+  fromAccountId: string; toAccountId: string; date: string | null; mode: string; amount: number; reference: string | null; remarks: string | null;
+}
+export interface ExpenseBillLine { description: string; sacCode: string | null; amount: number; taxRate: number }
+export interface CreateExpenseBill {
+  vendorId: string; head: string; billDate: string | null; vendorBillNo: string; vendorBillDate: string; dueDate: string | null; remarks: string | null;
+  lines: ExpenseBillLine[];
+}
+export interface ExpenseBillSummary {
+  id: string; number: string; billDate: string; vendorName: string; head: string; vendorBillNo: string; dueDate: string; grandTotal: number;
+  outstanding: number; status: string;
+}
+export interface ExpenseBill extends Omit<ExpenseBillSummary, 'outstanding'> {
+  vendorId: string; vendorTaxId: string | null; vendorBillDate: string; remarks: string | null; subTotal: number; taxTotal: number; roundOff: number;
+  isInterState: boolean; amountInWords: string; createdBy: string | null; createdAt: string; cancelledAt: string | null;
+  lines: (ExpenseBillLine & { lineNo: number; taxAmount: number })[];
+}
+
+// ---------- General ledger: balances are debit positive ----------
+export interface TrialBalanceRow { key: string; name: string; group: string; opening: number; debit: number; credit: number; closing: number }
+export interface TrialBalance {
+  from: string; to: string; rows: TrialBalanceRow[]; openingDebit: number; openingCredit: number; debit: number; credit: number; closingDebit: number; closingCredit: number;
+}
+export interface LedgerStatement extends TrialBalanceRow {
+  from: string; to: string;
+  rows: { id: string; date: string; type: string; number: string; route: string; against: string; reference: string | null; debit: number; credit: number; balance: number }[];
+}
+
+// ---------- Profit and loss, balance sheet ----------
+/** key: the ledger behind the figure, 'profit-this-year', or null (e.g. stock). */
+export interface StatementGroup { name: string; amount: number; lines: { key: string | null; name: string; amount: number }[] }
+export interface ProfitAndLoss {
+  from: string; to: string; income: StatementGroup[]; costs: StatementGroup[]; grossProfit: number; otherIncome: StatementGroup[]; expenses: StatementGroup[];
+  netProfit: number; notes: string[];
+}
+export interface BalanceSheet { date: string; liabilities: StatementGroup[]; assets: StatementGroup[]; totalLiabilities: number; totalAssets: number; notes: string[] }
+
+// ---------- Journal vouchers ----------
+/** ownId: made by the organization itself, so it can be changed. */
+export interface JournalLedger { key: string; name: string; group: string; ownId: string | null }
+export interface JournalLedgers { ledgers: JournalLedger[]; groups: string[] }
+export interface JournalVoucherSummary { id: string; number: string; date: string; narration: string; total: number; status: string }
+export interface JournalVoucher extends JournalVoucherSummary {
+  amountInWords: string; createdBy: string | null; createdAt: string; cancelledAt: string | null;
+  lines: { lineNo: number; ledger: string; name: string; group: string; debit: number; credit: number }[];
+}
+export interface CreateJournalVoucher { date: string | null; narration: string; lines: { ledger: string; debit: number; credit: number }[] }
+
+// ---------- Excel upload of masters ----------
+export interface UploadColumn { header: string; required: boolean; note: string | null; options: string[] }
+export interface UploadKind {
+  key: string; name: string; route: string; match: string; canRead: boolean; canAdd: boolean; canUpdate: boolean; columns: UploadColumn[];
+}
+export interface UploadRequest { fileName: string; content: string; updateExisting: boolean; import: boolean }
+export interface UploadProblem { severity: 'Error' | 'Warning'; row: number; column: string | null; message: string }
+export interface UploadRow { row: number; action: 'Add' | 'Change'; key: string; name: string | null; changes: string[] }
+export interface UploadResult {
+  kind: string; sheet: string; imported: boolean; rows: number; added: number; changed: number; same: number; skipped: number;
+  errors: number; warnings: number; problems: UploadProblem[]; preview: UploadRow[]; ignoredColumns: string[];
+}
+
+// ---------- GSTR-1 and Tally upload ----------
+/** base64: the content is a binary file (Excel) as base64, otherwise text. */
+export interface ExportFile { fileName: string; contentType: string; content: string; base64?: boolean }
+export interface ExportProblem { severity: 'Error' | 'Warning'; message: string; document: string | null; route: string | null }
+interface GstAmounts { taxable: number; igst: number; cgst: number; sgst: number }
+export interface Gstr1Section extends GstAmounts { key: string; table: string; name: string; documents: number }
+export interface Gstr1Document extends GstAmounts {
+  section: string; kind: string; id: string; number: string; date: string; party: string; gstin: string | null; placeOfSupply: string; value: number; route: string;
+}
+export interface Gstr1 {
+  month: string; gstin: string | null; company: string; sections: Gstr1Section[]; total: Gstr1Section; documents: Gstr1Document[];
+  hsn: (GstAmounts & { registered: boolean; hsn: string; unit: string; quantity: number; taxRate: number })[];
+  series: { kind: string; from: string; to: string; total: number; cancelled: number }[];
+  problems: ExportProblem[]; canDownload: boolean;
+}
+export interface TallyPreview {
+  from: string; to: string; types: { type: string; count: number; total: number }[]; ledgers: { name: string; group: string }[];
+  vouchers: { type: string; id: string; number: string; date: string; party: string; total: number; route: string }[];
+  problems: ExportProblem[]; canDownload: boolean;
+}
+
+// ---------- Plans & billing; e-invoice and e-way bill ----------
+export type PlanCode = 'Free' | 'Pro' | 'ProMax';
+export type PlanBundleKey = 'gst-documents' | 'gst-filing';
+export interface PlanPayment {
+  id: string; plan: PlanCode; bundle: PlanBundleKey | null; amount: number; taxAmount: number; total: number; status: 'Created' | 'Paid' | 'Expired';
+  paymentUrl: string | null; providerPaymentId: string | null; createdAt: string; paidAt: string | null; periodStart: string | null; periodEnd: string | null;
+}
+export interface Billing {
+  plan: PlanCode; validUntil: string | null; periodDays: number; gstPercent: number; paymentsReady: boolean; testMode: boolean; provider: string;
+  features: { key: string; available: boolean; unlocked: boolean }[];
+  bundles: { key: PlanBundleKey; features: string[]; available: boolean }[];
+  offers: { plan: PlanCode; amount: number; taxAmount: number; total: number }[];
+  active: { plan: PlanCode; bundle: PlanBundleKey | null; periodStart: string; periodEnd: string }[];
+  payments: PlanPayment[];
+  gsp: { configured: boolean; testMode: boolean; simulated: boolean; hasToken: boolean; updatedAt: string | null };
+}
+export interface GstDocument {
+  id: string; kind: 'E-Invoice' | 'E-Way Bill'; status: 'Pending' | 'Generated' | 'Failed' | 'Cancelled'; number: string | null; ackNo: string | null;
+  registeredAt: string | null; validUntil: string | null; signedQr: string | null; transport: string | null; error: string | null; isTest: boolean;
+  cancelledAt: string | null; cancelReason: string | null;
+}
+export interface InvoiceGst {
+  eInvoiceUnlocked: boolean; eWayBillUnlocked: boolean; ready: boolean; testMode: boolean; needsDeliveryPlace: boolean;
+  eInvoice: GstDocument | null; eWayBill: GstDocument | null;
+}
+export interface EWayBillRequest {
+  mode: 'Road' | 'Rail' | 'Air' | 'Ship'; distanceKm: number; vehicleNo: string | null; overDimensional: boolean; transporterId: string | null;
+  transporterName: string | null; transportDocNo: string | null; transportDocDate: string | null;
+  deliverTo: { address: string; city: string; postalCode: string; state: string } | null;
+}
 export type PoStatus = 'Draft' | 'Confirmed' | 'Completed' | 'Cancelled';
 /** A related document (a P.O.'s work orders and invoices, open P.O.s in pickers). */
 /** Subcontract: Subcontract P.O.s seen from the material side, and challans sending material out to the vendor. */
@@ -697,6 +850,7 @@ export interface UpsertDeliveryChallan {
  */
 export interface InvoicePrint {
   company: Company; invoice: SalesInvoice; template?: RenderedTemplate | null; templateWarning?: string | null; formats?: PrintFormat[] | null;
+  eInvoice?: GstDocument | null; eWayBill?: GstDocument | null;
 }
 /** A Customer P.O. or Work Order print: always rendered on the server (the built-in layout too). */
 export interface DocumentPrint {
@@ -750,6 +904,17 @@ export const PROCESS_KINDS = ['In-house', 'Subcontract'] as const;
 export type ProcessKind = typeof PROCESS_KINDS[number];
 /** Master › Engineering › Processes: hourly rate in ₹; bomCount = bills of materials whose routing uses it. */
 export interface Process { id: string; code: string; name: string; kind: ProcessKind; hourlyRate: number; description: string | null; isActive: boolean; bomCount: number }
+/** Maintenance › Machine Register; process = code of the process it does. */
+export interface Machine {
+  id: string; code: string; name: string; processId: string | null; process: string | null; make: string | null; model: string | null;
+  serialNo: string | null; location: string | null; capacity: string | null; installedOn: string | null; remarks: string | null; isActive: boolean;
+}
+/** Master › General › Rejection Reasons (suggested on Incoming Inspection). */
+export interface RejectionReason { id: string; name: string; isActive: boolean }
+export const TERM_KINDS = ['Payment', 'Delivery'] as const;
+export type TermKind = typeof TERM_KINDS[number];
+/** Master › General › Terms & Conditions (suggested on quotations, proforma invoices and purchase orders). */
+export interface StandardTerm { id: string; kind: TermKind; text: string; isActive: boolean }
 // ---------- Bill of Materials (Production › Engineering) ----------
 export type BomStatus = 'Draft' | 'Active' | 'Obsolete';
 export interface BomCost { materialCost: number; processCost: number; total: number; perUnit: number }
@@ -880,6 +1045,18 @@ export const api = {
   saveProcess: (p: Omit<Process, 'id' | 'bomCount'>, id?: string) =>
     request<Process>(id ? `/api/processes/${id}` : '/api/processes', { method: id ? 'PUT' : 'POST', body: json(p) }),
   deleteProcess: (id: string) => request<void>(`/api/processes/${id}`, { method: 'DELETE' }),
+  machines: (activeOnly = false) => request<Machine[]>(`/api/machines${qs({ activeOnly: activeOnly ? 'true' : undefined })}`),
+  saveMachine: (m: Omit<Machine, 'id' | 'process'>, id?: string) =>
+    request<Machine>(id ? `/api/machines/${id}` : '/api/machines', { method: id ? 'PUT' : 'POST', body: json(m) }),
+  deleteMachine: (id: string) => request<void>(`/api/machines/${id}`, { method: 'DELETE' }),
+  rejectionReasons: (activeOnly = false) => request<RejectionReason[]>(`/api/rejection-reasons${qs({ activeOnly: activeOnly ? 'true' : undefined })}`),
+  saveRejectionReason: (r: Omit<RejectionReason, 'id'>, id?: string) =>
+    request<RejectionReason>(id ? `/api/rejection-reasons/${id}` : '/api/rejection-reasons', { method: id ? 'PUT' : 'POST', body: json(r) }),
+  deleteRejectionReason: (id: string) => request<void>(`/api/rejection-reasons/${id}`, { method: 'DELETE' }),
+  terms: (kind?: TermKind, activeOnly = false) => request<StandardTerm[]>(`/api/terms${qs({ kind, activeOnly: activeOnly ? 'true' : undefined })}`),
+  saveTerm: (t: Omit<StandardTerm, 'id'>, id?: string) =>
+    request<StandardTerm>(id ? `/api/terms/${id}` : '/api/terms', { method: id ? 'PUT' : 'POST', body: json(t) }),
+  deleteTerm: (id: string) => request<void>(`/api/terms/${id}`, { method: 'DELETE' }),
   boms: (page: number, f: { status?: string; productId?: string; search?: string } = {}) =>
     request<PagedResult<BomSummary>>(`/api/boms?page=${page}&pageSize=25${qs(f).replace('?', '&')}`),
   bom: (id: string) => request<Bom>(`/api/boms/${id}`),
@@ -919,6 +1096,61 @@ export const api = {
   // Sales flow
   company: () => request<Company>('/api/company'),
   saveCompany: (c: Company) => request<Company>('/api/company', { method: 'PUT', body: json(c) }),
+  billing: () => request<Billing>('/api/billing'),
+  checkout: (plan: PlanCode, bundle: PlanBundleKey | null) => request<PlanPayment>('/api/billing/checkout', { method: 'POST', body: json({ plan, bundle }) }),
+  endTestPlans: () => request<Billing>('/api/billing/test/end-plans', { method: 'POST' }),
+  syncPayment: (id: string) => request<PlanPayment>(`/api/billing/payments/${id}/sync`, { method: 'POST' }),
+  saveGspToken: (token: string) => request<void>('/api/billing/gsp-token', { method: 'PUT', body: json({ token }) }),
+  deleteGspToken: () => request<void>('/api/billing/gsp-token', { method: 'DELETE' }),
+  invoiceGst: (id: string) => request<InvoiceGst>(`/api/sales-invoices/${id}/gst`),
+  generateEInvoice: (id: string) => request<InvoiceGst>(`/api/sales-invoices/${id}/e-invoice`, { method: 'POST' }),
+  cancelEInvoice: (id: string, reason: string, remarks: string) =>
+    request<InvoiceGst>(`/api/sales-invoices/${id}/e-invoice/cancel`, { method: 'POST', body: json({ reason, remarks }) }),
+  generateEWayBill: (id: string, r: EWayBillRequest) => request<InvoiceGst>(`/api/sales-invoices/${id}/eway-bill`, { method: 'POST', body: json(r) }),
+  cancelEWayBill: (id: string, reason: string, remarks: string) =>
+    request<InvoiceGst>(`/api/sales-invoices/${id}/eway-bill/cancel`, { method: 'POST', body: json({ reason, remarks }) }),
+  bankAccounts: () => request<BankAccounts>('/api/bank-accounts'),
+  bankAccountLookup: () => request<{ canRecord: boolean; accounts: BankAccountLookup[] }>('/api/bank-accounts/lookup'),
+  saveBankAccount: (a: UpsertBankAccount, id?: string) =>
+    request<BankAccount>(id ? `/api/bank-accounts/${id}` : '/api/bank-accounts', { method: id ? 'PUT' : 'POST', body: json(a) }),
+  deleteBankAccount: (id: string) => request<void>(`/api/bank-accounts/${id}`, { method: 'DELETE' }),
+  moneyList: (kind: MoneyKind, f: { status?: string; advances?: boolean; search?: string; page?: number }) =>
+    request<PagedResult<MoneySummary>>(`/api/${kind}${qs(f)}`),
+  money: (kind: MoneyKind, id: string) => request<Money>(`/api/${kind}/${id}`),
+  openItems: (kind: MoneyKind, partyId = '') => request<OpenItem[]>(`/api/${kind}/open${qs({ partyId })}`),
+  settlement: (kind: MoneyKind, document: SettlementKind, id: string) => request<Settlement>(`/api/${kind}/settlement/${document}/${id}`),
+  recordMoney: (kind: MoneyKind, m: RecordMoney) => request<Money>(`/api/${kind}`, { method: 'POST', body: json(m) }),
+  allocateMoney: (kind: MoneyKind, id: string, allocations: Allocation[]) =>
+    request<Money>(`/api/${kind}/${id}/allocations`, { method: 'PUT', body: json({ allocations }) }),
+  cancelMoney: (kind: MoneyKind, id: string) => request<Money>(`/api/${kind}/${id}/cancel`, { method: 'POST' }),
+  bankStatement: (accountId: string, from: string, to: string) => request<BankStatement>(`/api/bank-transactions${qs({ accountId, from, to })}`),
+  transferMoney: (t: Transfer) => request<{ id: string }>('/api/bank-transactions/transfers', { method: 'POST', body: json(t) }),
+  cancelTransfer: (id: string) => request<void>(`/api/bank-transactions/transfers/${id}/cancel`, { method: 'POST' }),
+  clearTransaction: (id: string, accountId: string, clearedOn: string | null) =>
+    request<void>(`/api/bank-transactions/${id}/cleared`, { method: 'PUT', body: json({ accountId, clearedOn }) }),
+  expenseBills: (f: { status?: string; search?: string; page?: number }) => request<PagedResult<ExpenseBillSummary>>(`/api/expense-bills${qs(f)}`),
+  expenseBill: (id: string) => request<ExpenseBill>(`/api/expense-bills/${id}`),
+  createExpenseBill: (b: CreateExpenseBill) => request<ExpenseBill>('/api/expense-bills', { method: 'POST', body: json(b) }),
+  cancelExpenseBill: (id: string) => request<ExpenseBill>(`/api/expense-bills/${id}/cancel`, { method: 'POST' }),
+  uploadKinds: () => request<UploadKind[]>('/api/master-upload'),
+  uploadTemplate: (kind: string, data: boolean) => request<ExportFile>(`/api/master-upload/${kind}/file${qs({ data })}`),
+  uploadMaster: (kind: string, r: UploadRequest) => request<UploadResult>(`/api/master-upload/${kind}`, { method: 'POST', body: json(r) }),
+  gstr1: (month: string) => request<Gstr1>(`/api/gstr1${qs({ month })}`),
+  gstr1File: (month: string) => request<ExportFile>(`/api/gstr1/file${qs({ month })}`),
+  journalVouchers: (f: { status?: string; search?: string; page?: number }) => request<PagedResult<JournalVoucherSummary>>(`/api/journal-vouchers${qs(f)}`),
+  journalVoucher: (id: string) => request<JournalVoucher>(`/api/journal-vouchers/${id}`),
+  createJournalVoucher: (v: CreateJournalVoucher) => request<JournalVoucher>('/api/journal-vouchers', { method: 'POST', body: json(v) }),
+  cancelJournalVoucher: (id: string) => request<JournalVoucher>(`/api/journal-vouchers/${id}/cancel`, { method: 'POST' }),
+  journalLedgers: () => request<JournalLedgers>('/api/journal-vouchers/ledgers'),
+  saveJournalLedger: (l: { name: string; group: string }, id?: string) =>
+    request<JournalLedger>(`/api/journal-vouchers/ledgers${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: json(l) }),
+  deleteJournalLedger: (id: string) => request<void>(`/api/journal-vouchers/ledgers/${id}`, { method: 'DELETE' }),
+  trialBalance: (from: string, to: string) => request<TrialBalance>(`/api/ledger${qs({ from, to })}`),
+  ledgerStatement: (key: string, from: string, to: string) => request<LedgerStatement>(`/api/ledger/statement${qs({ key, from, to })}`),
+  profitAndLoss: (from: string, to: string) => request<ProfitAndLoss>(`/api/financial-statements/profit-and-loss${qs({ from, to })}`),
+  balanceSheet: (date: string) => request<BalanceSheet>(`/api/financial-statements/balance-sheet${qs({ date })}`),
+  tally: (from: string, to: string) => request<TallyPreview>(`/api/tally${qs({ from, to })}`),
+  tallyFile: (kind: 'masters' | 'vouchers', from: string, to: string) => request<ExportFile>(`/api/tally/file${qs({ kind, from, to })}`),
   lookupCustomers: () => request<Customer[]>('/api/sales/lookups/customers'),
   lookupOpenPos: (customerId = '') => request<DocumentLink[]>(`/api/sales/lookups/open-pos${qs({ customerId })}`),
 

@@ -158,6 +158,15 @@ describe('ApiClient', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('sends a large body only to Excel Upload', async () => {
+    const { client, fetchMock } = setup(() => json({}));
+    const body = { content: 'x'.repeat(4 * 1024 * 1024) };
+    expect((await client.request('POST', '/api/customers', body)).status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await client.request('POST', '/api/master-upload/items', body)).status).toBe(200);
+    expect((await client.request('POST', '/api/master-upload/items', { content: body.content.repeat(2) })).status).toBe(413);
+  });
+
   it('refreshes on 401 with the stored cookie, rotates it and retries once', async () => {
     const store = new MemoryStore('r-old');
     const { client, header, fetchMock } = setup((url, init) => {

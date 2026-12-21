@@ -70,8 +70,9 @@ public class VendorsController(ErpDbContext db) : ControllerBase
     [HttpDelete("{id:guid}"), RequirePage(PageKeys.Vendors, PageAction.Delete)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        if (await db.PurchaseOrders.AnyAsync(p => p.VendorId == id, ct))
-            throw new ConflictException("This vendor has purchase orders and can't be deleted.");
+        if (await db.PurchaseOrders.AnyAsync(p => p.VendorId == id, ct) || await db.ExpenseBills.AnyAsync(b => b.VendorId == id, ct)
+            || await db.BankTransactions.AnyAsync(t => t.VendorId == id, ct) || await db.JournalLines.AnyAsync(l => l.VendorId == id, ct))
+            throw new ConflictException("This vendor has purchase orders, expense bills, payments or journal vouchers and can't be deleted.");
         var deleted = await db.Vendors.Where(v => v.Id == id).ExecuteDeleteAsync(ct);
         if (deleted == 0) return NotFound();
         return NoContent();
@@ -79,7 +80,7 @@ public class VendorsController(ErpDbContext db) : ControllerBase
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    private static void Apply(Vendor v, UpsertVendorRequest req)
+    internal static void Apply(Vendor v, UpsertVendorRequest req)
     {
         v.Name = req.Name.Trim();
         v.ContactPerson = Clean(req.ContactPerson);
@@ -89,7 +90,7 @@ public class VendorsController(ErpDbContext db) : ControllerBase
         v.Pan = Clean(req.Pan)?.ToUpperInvariant();
         v.Address = Clean(req.Address);
         v.City = Clean(req.City);
-        v.State = Clean(req.State);
+        v.State = IndianStates.Normalize(req.State, req.Country);
         v.PostalCode = Clean(req.PostalCode);
         v.Country = Clean(req.Country);
         v.PaymentTermsDays = req.PaymentTermsDays;

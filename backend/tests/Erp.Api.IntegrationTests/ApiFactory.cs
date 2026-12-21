@@ -26,6 +26,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("ConnectionStrings__Redis", _redis.GetConnectionString());
         Environment.SetEnvironmentVariable("JWT_SECRET", "integration-test-secret-0123456789-abcdefghij");
         Environment.SetEnvironmentVariable("RateLimit__AuthPerMinute", "1000");
+        // A terminal that has .env loaded must not make the tests pay at the real Razorpay: empty = simulated
+        Environment.SetEnvironmentVariable("RAZORPAY_KEY_ID", null);
+        Environment.SetEnvironmentVariable("RAZORPAY_KEY_SECRET", null);
         Environment.SetEnvironmentVariable("Database__MigrateOnStartup", "true");
         Environment.SetEnvironmentVariable("Database__SeedDemoData", "true");
     }

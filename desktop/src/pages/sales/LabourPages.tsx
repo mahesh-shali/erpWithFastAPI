@@ -6,6 +6,7 @@ import {
 } from '../../api/client';
 import { usePermissions } from '../../auth/PermissionsContext';
 import { errorText, fmtDate, inr, num, today } from '../inventory/format';
+import { DocumentMoney } from '../accounts/DocumentMoney';
 import { lineMaths } from './InvoicePages';
 import { DocPill, LABOUR_DC_ROUTE, LABOUR_INVOICE_ROUTE, LABOUR_ORDER_ROUTE, Pager, useDocAction, useSalesLookups } from './shared';
 
@@ -573,6 +574,7 @@ export function LabourInvoicePage() {
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {notice && <p role="status" className="ok">{notice}</p>}
+      {inv?.status === 'Submitted' && <DocumentMoney kind="labour-invoice" id={inv.id} partyId={inv.customerId} />}
 
       <form className="card" onSubmit={save} aria-label="Labour invoice">
         <fieldset disabled={!editable || busy} className="form-grid">

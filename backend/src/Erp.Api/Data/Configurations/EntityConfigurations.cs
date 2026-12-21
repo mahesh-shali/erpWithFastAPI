@@ -26,6 +26,8 @@ public sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organiz
         e.Property(x => x.Phone).HasMaxLength(30);
         e.Property(x => x.Email).HasMaxLength(320);
         e.Property(x => x.TaxId).HasMaxLength(20);
+        e.Property(x => x.City).HasMaxLength(50);
+        e.Property(x => x.PostalCode).HasMaxLength(10);
     }
 }
 

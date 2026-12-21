@@ -41,6 +41,8 @@ interface AuthResponseBody {
 const BINDING_COOKIE = 'erp_bind';
 
 const MAX_BODY_BYTES = 1_000_000;
+/** Excel Upload sends a workbook of up to 3 MB as base64 (the API allows the same). */
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 /** Relative API paths only: no scheme, host, "..", backslashes or control characters. */
 const PATH_RE = /^\/(api|ai)\/[A-Za-z0-9\-._~/?=&%:,+]*$/;
 
@@ -164,7 +166,8 @@ export class ApiClient {
     if (path.startsWith('/api/auth/login') || path.startsWith('/api/auth/refresh') || path.startsWith('/api/auth/logout')) {
       return { status: 400, body: { title: 'Use the auth bridge for this endpoint' } };
     }
-    if (body !== undefined && JSON.stringify(body).length > MAX_BODY_BYTES) return { status: 413, body: { title: 'Request too large' } };
+    const limit = path.startsWith('/api/master-upload/') ? MAX_UPLOAD_BYTES : MAX_BODY_BYTES;
+    if (body !== undefined && JSON.stringify(body).length > limit) return { status: 413, body: { title: 'Request too large' } };
 
     const token = this.accessToken;
     let res = await this.send(method, path, body);

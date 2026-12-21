@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { Route as RouterRoute, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -546,7 +547,30 @@ describe('Settings › Company', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Save company' }));
     expect(await within(form).findByText(/Company details saved/)).toBeInTheDocument();
     expect(body(fetch, 'PUT', '/api/company')).toEqual(
-      { name: 'Maker Ltd', address: null, state: 'Maharashtra', phone: null, email: null, taxId: '27AAACM0000A1Z1' });
+      { name: 'Maker Ltd', address: null, state: 'Maharashtra', phone: null, email: null, taxId: '27AAACM0000A1Z1', city: '', postalCode: '' });
+  });
+
+  it('a load answered late does not wipe what was typed (StrictMode loads the company twice)', async () => {
+    const saved = { name: 'Maker Ltd', address: null, state: null, phone: null, email: null, taxId: null };
+    // The first load answers only when released, after the second one has shown the form and the GSTIN was typed.
+    let release = () => {};
+    const late = () => new Response(new ReadableStream({
+      start(c) { release = () => { c.enqueue(new TextEncoder().encode(JSON.stringify(saved))); c.close(); }; },
+    }), { headers: { 'Content-Type': 'application/json' } });
+    let loads = 0;
+    const { fetch } = renderScreen(
+      <StrictMode><Routes><RouterRoute path="/settings/:tab?" element={<SettingsPage />} /></Routes></StrictMode>, [],
+      [['GET', '/api/account', account('Admin')], ['GET', '/api/company', () => (++loads === 1 ? late() : saved)],
+        ['PUT', '/api/company', (b: unknown) => b]], '/settings/company');
+    const form = await screen.findByRole('form', { name: 'Company' });
+    expect(loads).toBe(2);
+    await userEvent.type(within(form).getByLabelText('GSTIN'), '27ABCDE1234F1Z5');
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(form).getByLabelText('GSTIN')).toHaveValue('27ABCDE1234F1Z5');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save company' }));
+    expect(await within(form).findByText(/Company details saved/)).toBeInTheDocument();
+    expect(body(fetch, 'PUT', '/api/company')).toMatchObject({ taxId: '27ABCDE1234F1Z5' });
   });
 
   it('other roles have no Company tab', async () => {

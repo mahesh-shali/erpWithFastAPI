@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, PROCESS_KINDS, type Material, type Process, type ProcessKind } from '../../api/client';
 import { usePermissions } from '../../auth/PermissionsContext';
+import { UploadLink } from './ExcelUploadPage';
 import { errorText, inr } from '../inventory/format';
 
 const MATERIAL_PAGE = 'materials';
@@ -30,7 +31,10 @@ export function MaterialsPage() {
     <>
       <div className="page-head">
         <h1>Materials</h1>
-        {can(MATERIAL_PAGE, 'write') && editing === null && <button onClick={() => setEditing('new')}>Add material</button>}
+        <div className="row-actions">
+          <UploadLink kind="materials" page="materials" />
+          {can(MATERIAL_PAGE, 'write') && editing === null && <button onClick={() => setEditing('new')}>Add material</button>}
+        </div>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {editing !== null && (
@@ -120,7 +124,10 @@ export function ProcessesPage() {
     <>
       <div className="page-head">
         <h1>Processes</h1>
-        {can(PROCESS_PAGE, 'write') && editing === null && <button onClick={() => setEditing('new')}>Add process</button>}
+        <div className="row-actions">
+          <UploadLink kind="processes" page="processes" />
+          {can(PROCESS_PAGE, 'write') && editing === null && <button onClick={() => setEditing('new')}>Add process</button>}
+        </div>
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       {editing !== null && (

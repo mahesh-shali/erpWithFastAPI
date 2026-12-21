@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { api, type Company, type OrgUser, type RoleDto } from '../../api/client';
 import { settingsApi, type AccountInfo, type TwoFactorSetup } from '../../api/settings';
+import { IndianStateList, STATE_LIST_ID } from '../../components/IndianStates';
 import { useAuth } from '../../auth/AuthContext';
 import { usePermissions } from '../../auth/PermissionsContext';
 import { PagesPage } from '../master/PagesPage';
+import { BillingTab } from './BillingTab';
 import { PrintTemplatesTab } from './PrintTemplatesTab';
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -43,12 +45,12 @@ export function SettingsPage() {
     ['profile', 'Profile'], ['password', 'Password'], ['security', 'Two-factor sign-in'],
     ...(canEditUsers ? [['users', 'Users'] as [string, string]] : []),
     ...(canSeePages ? [['pages', 'Pages'] as [string, string]] : []),
-    ...(canEditCompany ? [['company', 'Company'] as [string, string]] : []),
+    ...(canEditCompany ? [['company', 'Company'] as [string, string], ['billing', 'Plan & billing'] as [string, string]] : []),
     ...(canEditPrintTemplates ? [['print-templates', 'Print templates'] as [string, string]] : []),
   ];
   const rightsTab = tab === 'users' || tab === 'pages';
   // Wait for the rights (or, for Company, the account's role) before deciding that a tab is not allowed.
-  if (!tabs.some(([k]) => k === tab) && !(rightsTab && loading) && !((tab === 'company' || tab === 'print-templates') && !account && !error))
+  if (!tabs.some(([k]) => k === tab) && !(rightsTab && loading) && !((tab === 'company' || tab === 'billing' || tab === 'print-templates') && !account && !error))
     return <Navigate to="/settings" replace />;
 
   return (
@@ -68,6 +70,7 @@ export function SettingsPage() {
           {tab === 'password' && <PasswordTab />}
           {tab === 'security' && <TwoFactorTab account={account} onChanged={reload} />}
           {tab === 'company' && canEditCompany && <CompanyTab />}
+          {tab === 'billing' && canEditCompany && <BillingTab />}
           {tab === 'print-templates' && canEditPrintTemplates && <PrintTemplatesTab />}
         </>
       )}
@@ -111,7 +114,14 @@ function ProfileTab({ account, onSaved }: { account: AccountInfo; onSaved: (a: A
 function CompanyTab() {
   const [company, setCompany] = useState<Company | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { api.company().then(setCompany).catch((e) => setError(message(e, 'Could not load the company'))); }, []);
+  useEffect(() => {
+    // An answer for a load that was dropped (StrictMode mounts twice in development) is ignored: arriving after the form is
+    // shown, it would wipe what was typed meanwhile.
+    let live = true;
+    api.company().then((c) => { if (live) setCompany(c); })
+      .catch((e) => { if (live) setError(message(e, 'Could not load the company')); });
+    return () => { live = false; };
+  }, []);
   if (error) return <p role="alert" className="error">{error}</p>;
   if (!company) return <p className="hint">Loading…</p>;
   const set = (k: keyof Company) => (e: { target: { value: string } }) => setCompany({ ...company, [k]: e.target.value });
@@ -120,14 +130,17 @@ function CompanyTab() {
   return (
     <SaveForm label="Company" submitText="Save company" onSubmit={async () => {
       const saved = await api.saveCompany({ name: company.name.trim(), address: blank(company.address), state: blank(company.state),
-        phone: blank(company.phone), email: blank(company.email), taxId: blank(company.taxId) });
+        phone: blank(company.phone), email: blank(company.email), taxId: blank(company.taxId),
+        city: (company.city ?? '').trim(), postalCode: (company.postalCode ?? '').trim() });
       setCompany(saved);
       return 'Company details saved. They appear on every invoice print.';
     }}>
       <label>Company name<input required maxLength={200} value={company.name} onChange={set('name')} /></label>
       <label>GSTIN<input maxLength={20} value={company.taxId ?? ''} onChange={set('taxId')} /></label>
       <label>Address<textarea rows={3} maxLength={500} value={company.address ?? ''} onChange={set('address')} /></label>
-      <label>State<input maxLength={100} value={company.state ?? ''} onChange={set('state')} /></label>
+      <label>City<input maxLength={50} value={company.city ?? ''} onChange={set('city')} /></label>
+      <label>PIN code<input pattern="[1-9][0-9]{5}" inputMode="numeric" title="6 digits" value={company.postalCode ?? ''} onChange={set('postalCode')} /></label>
+      <label>State<input maxLength={100} list={STATE_LIST_ID} value={company.state ?? ''} onChange={set('state')} /><IndianStateList /></label>
       <label>Phone<input maxLength={30} value={company.phone ?? ''} onChange={set('phone')} /></label>
       <label>Email<input type="email" maxLength={320} value={company.email ?? ''} onChange={set('email')} /></label>
       <p className="hint">The state decides the tax on each invoice: same state as the customer = CGST + SGST, another state = IGST.</p>

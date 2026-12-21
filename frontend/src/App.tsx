@@ -7,6 +7,14 @@ import { ComingSoonRoute } from './pages/ComingSoonPage';
 import { StoresPage, UomsPage } from './pages/inventory/MasterPages';
 import { StockEntriesPage, StockEntryPage } from './pages/inventory/StockEntryPages';
 import { StockLedgerPage, StockPositionPage } from './pages/inventory/StockReportPages';
+import { BankAccountsPage, BankTransactionsPage } from './pages/accounts/BankPages';
+import { ExpenseBillPage, ExpenseBillsPage } from './pages/accounts/ExpenseBillPages';
+import { JournalVoucherPage, JournalVouchersPage } from './pages/accounts/JournalPages';
+import { LedgerPage } from './pages/accounts/LedgerPage';
+import { ExcelUploadPage } from './pages/master/ExcelUploadPage';
+import { BalanceSheetPage, ProfitAndLossPage } from './pages/accounts/StatementPages';
+import { PaymentPage, PaymentsPage, ReceiptPage, ReceiptsPage } from './pages/accounts/MoneyPages';
+import { Gstr1Page, TallyUploadPage } from './pages/reports/GstReturnPages';
 import { StockDetailsPage, StockItemDetailsPage } from './pages/inventory/StockDetailsPages';
 import { WorkOrderPage, WorkOrdersPage } from './pages/production/WorkOrderPages';
 import { BomPage, BomsPage } from './pages/production/BomPages';
@@ -35,6 +43,8 @@ import { ChecklistsPage } from './pages/master/ChecklistsPage';
 import { CurrenciesPage } from './pages/master/CurrenciesPage';
 import { CategoriesPage, HsnCodesPage } from './pages/master/ItemMasterPages';
 import { MaterialsPage, ProcessesPage } from './pages/master/EngineeringPages';
+import { RejectionReasonsPage, TermsPage } from './pages/master/GeneralMasterPages';
+import { MachinesPage } from './pages/maintenance/MachinesPage';
 import { EnquiriesPage, EnquiryPage } from './pages/sales/EnquiryPages';
 import { LeadPage, LeadsPage } from './pages/sales/LeadPages';
 import { CreditNotePage, CreditNotePrintPage, CreditNotesPage } from './pages/sales/CreditNotePages';
@@ -158,6 +168,10 @@ export default function App() {
         <Route path="master/processes" element={<RequirePage page="processes"><ProcessesPage /></RequirePage>} />
         <Route path="master/stores" element={<RequirePage page="stores"><StoresPage /></RequirePage>} />
         <Route path="master/checklists" element={<RequirePage page="checklists"><ChecklistsPage /></RequirePage>} />
+        <Route path="master/terms" element={<RequirePage page="terms"><TermsPage /></RequirePage>} />
+        <Route path="master/rejection-reasons" element={<RequirePage page="rejection-reasons"><RejectionReasonsPage /></RequirePage>} />
+        <Route path="maintenance/machines" element={<RequirePage page="machines"><MachinesPage /></RequirePage>} />
+        <Route path="master/excel-upload" element={<RequirePage page="master-upload"><ExcelUploadPage /></RequirePage>} />
         <Route path="master/currencies" element={<RequirePage page="currencies"><CurrenciesPage /></RequirePage>} />
         <Route path="inventory/stock-addition" element={<RequirePage page="stock-addition"><StockEntriesPage /></RequirePage>} />
         <Route path="inventory/stock-addition/:id" element={<RequirePage page="stock-addition"><StockEntryPage /></RequirePage>} />
@@ -165,6 +179,22 @@ export default function App() {
         <Route path="inventory/stock-details" element={<RequirePage page="stock-details"><StockDetailsPage /></RequirePage>} />
         <Route path="inventory/stock-details/:productId" element={<RequirePage page="stock-details"><StockItemDetailsPage /></RequirePage>} />
         <Route path="reports/stock" element={<RequirePage page="stock-report"><StockLedgerPage /></RequirePage>} />
+        {/* Accounts */}
+        <Route path="accounts/bank-accounts" element={<RequirePage page="bank-accounts"><BankAccountsPage /></RequirePage>} />
+        <Route path="accounts/bank-transactions" element={<RequirePage page="bank-transactions"><BankTransactionsPage /></RequirePage>} />
+        <Route path="cash-flow/receipts" element={<RequirePage page="receipts"><ReceiptsPage /></RequirePage>} />
+        <Route path="cash-flow/receipts/:id" element={<RequirePage page="receipts"><ReceiptPage /></RequirePage>} />
+        <Route path="cash-flow/payments" element={<RequirePage page="payments"><PaymentsPage /></RequirePage>} />
+        <Route path="cash-flow/payments/:id" element={<RequirePage page="payments"><PaymentPage /></RequirePage>} />
+        <Route path="accounts/journal-vouchers" element={<RequirePage page="journal-vouchers"><JournalVouchersPage /></RequirePage>} />
+        <Route path="accounts/journal-vouchers/:id" element={<RequirePage page="journal-vouchers"><JournalVoucherPage /></RequirePage>} />
+        <Route path="accounts/ledger" element={<RequirePage page="ledger"><LedgerPage /></RequirePage>} />
+        <Route path="accounts/profit-and-loss" element={<RequirePage page="profit-and-loss"><ProfitAndLossPage /></RequirePage>} />
+        <Route path="accounts/balance-sheet" element={<RequirePage page="balance-sheet"><BalanceSheetPage /></RequirePage>} />
+        <Route path="accounts/expense-bills" element={<RequirePage page="expense-bills"><ExpenseBillsPage /></RequirePage>} />
+        <Route path="accounts/expense-bills/:id" element={<RequirePage page="expense-bills"><ExpenseBillPage /></RequirePage>} />
+        <Route path="reports/gstr1" element={<RequirePage page="gstr1"><Gstr1Page /></RequirePage>} />
+        <Route path="reports/tally" element={<RequirePage page="tally-upload"><TallyUploadPage /></RequirePage>} />
         {LEGACY_ALIASES.map(([from, to]) => (
           <Route key={from} path={from} element={<Navigate to={to} replace />} />
         ))}

@@ -114,6 +114,15 @@ services:
         sync: false              # the Gmail address that sends the alerts
       - key: SMTP_PASSWORD
         sync: false              # Gmail App Password (16 characters), not the account password
+      # Paid plans (Razorpay live keys; webhook: https://erpwithfastapi.onrender.com/api/billing/webhook) and ClearTax
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: GSP_BASE_URL
+        sync: false
 
   - type: web
     name: erpwithfastapi-ai

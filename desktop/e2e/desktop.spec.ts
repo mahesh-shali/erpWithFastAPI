@@ -115,6 +115,23 @@ test('a session revoked on the server sends the user back to sign-in', async () 
   await app.close();
 });
 
+test('saves a file the app made (GSTR-1) in spite of the locked-down window', async () => {
+  const { app, win } = await launch();
+  await signIn(win);
+  const target = path.join(userData, 'saved.json');
+  // Stands in for the "Save as" dialog.
+  await app.evaluate(({ session }, file) => {
+    session.defaultSession.on('will-download', (_e, item) => item.setSavePath(file));
+  }, target);
+  await win.getByRole('button', { name: /Master/ }).click();
+  await win.getByRole('button', { name: /Parties/ }).click().catch(() => undefined);
+  await win.getByRole('link', { name: 'GSTR-1' }).click();
+  await win.getByRole('button', { name: 'Download JSON' }).click();
+  await expect(win.getByRole('status')).toContainText('GSTR1_TEST.json downloaded');
+  await expect.poll(() => { try { return readFileSync(target, 'utf8'); } catch { return ''; } }).toBe('{"gstin":"₹"}');
+  await app.close();
+});
+
 test('restart resumes the session, page and window size where the user left off', async () => {
   let { app, win } = await launch();
   await signIn(win);
