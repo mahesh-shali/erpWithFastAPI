@@ -110,7 +110,10 @@ test('a session revoked on the server sends the user back to sign-in', async () 
   const { app, win } = await launch();
   await signIn(win);
   server.revokeAll(); // e.g. "sign out all other devices" from another machine
-  await win.getByRole('link', { name: 'Analytics', exact: true }).click(); // 401 -> refresh rejected -> signed out
+  // The click only makes sure some request meets the 401 (-> refresh rejected -> signed out). A request the
+  // dashboard is still making can get there first and sign out on its own, taking the link away mid-click
+  // (flaky in CI): that is the same outcome, so the click may fail; the sign-in screen is what's tested.
+  await win.getByRole('link', { name: 'Analytics', exact: true }).click({ timeout: 5_000 }).catch(() => undefined);
   await expect(win.getByRole('form', { name: 'login form' })).toBeVisible();
   await app.close();
 });
