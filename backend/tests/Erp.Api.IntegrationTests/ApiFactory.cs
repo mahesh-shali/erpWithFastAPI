@@ -26,6 +26,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("ConnectionStrings__Redis", _redis.GetConnectionString());
         Environment.SetEnvironmentVariable("JWT_SECRET", "integration-test-secret-0123456789-abcdefghij");
         Environment.SetEnvironmentVariable("RateLimit__AuthPerMinute", "1000");
+        // Production allows a user 100 at once, then 50 a second: a test that loops over the API (StockIntegrityTests
+        // makes ~125 calls) went past it on a fast CI runner and got 429. No test is about that limit.
+        Environment.SetEnvironmentVariable("RateLimit__PerUserBurst", "100000");
+        Environment.SetEnvironmentVariable("RateLimit__PerUserPerSecond", "100000");
         // A terminal that has .env loaded must not make the tests pay at the real Razorpay: empty = simulated
         Environment.SetEnvironmentVariable("RAZORPAY_KEY_ID", null);
         Environment.SetEnvironmentVariable("RAZORPAY_KEY_SECRET", null);
