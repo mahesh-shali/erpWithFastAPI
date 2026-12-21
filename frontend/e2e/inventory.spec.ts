@@ -45,7 +45,8 @@ test('receipt into a new store: draft → submit → stock position → ledger �
   // 4. Stock position shows it in the new store, valued 7 × 250
   await page.goto('/inventory/stock-position');
   await page.getByRole('combobox', { name: 'Store' }).selectOption({ label: `Store ${code}` });
-  const row = page.getByRole('row', { name: /SKU-0001/ });
+  // Tied to the new store: until the filtered list arrives the Main Store row is still there too.
+  const row = page.getByRole('row', { name: /SKU-0001/ }).filter({ hasText: `Store ${code}` });
   await expect(row).toContainText('₹1,750.00');
 
   // 5. Ledger links back to the entry

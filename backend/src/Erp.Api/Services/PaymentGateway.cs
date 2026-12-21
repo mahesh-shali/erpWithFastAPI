@@ -134,23 +134,24 @@ public sealed class RazorpayGateway : IPaymentGateway
     }
 }
 
-/// <summary>Development and tests without Razorpay keys: the "payment page" is the billing screen, and every payment succeeds.</summary>
+/// <summary>Development and tests without Razorpay keys: the "payment page" is the billing screen, and every payment succeeds.
+/// The link id carries the reference and amount, so every API replica answers the same (compose and CI run two):
+/// a table in one process's memory made a check that reached the other replica say "expired".</summary>
 public sealed class SimulatedGateway : IPaymentGateway
 {
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Paise, string Reference)> _links = new();
     public string Name => "Simulated";
     public bool IsReady => true;
     public bool IsTest => true;
 
-    public Task<PaymentLink> CreateLinkAsync(Guid reference, decimal total, string description, string returnUrl, DateTimeOffset expiresAt, CancellationToken ct)
-    {
-        var id = "sim_" + reference.ToString("N");
-        _links[id] = (RazorpayGateway.ToPaise(total), reference.ToString("N"));
-        return Task.FromResult(new PaymentLink(id, returnUrl));
-    }
+    public Task<PaymentLink> CreateLinkAsync(Guid reference, decimal total, string description, string returnUrl, DateTimeOffset expiresAt, CancellationToken ct) =>
+        Task.FromResult(new PaymentLink($"sim_{reference:N}_{RazorpayGateway.ToPaise(total)}", returnUrl));
 
-    public Task<PaymentLinkState> GetLinkAsync(string linkId, CancellationToken ct) =>
-        Task.FromResult(_links.TryGetValue(linkId, out var l)
-            ? new PaymentLinkState("paid", l.Paise, "INR", l.Reference, "simpay_" + l.Reference)
-            : new PaymentLinkState("expired", 0, "INR", null, null)); // the server was restarted in between
+    // The id is only ever read back from our own payment row, and BillingService still checks amount and reference against it.
+    public Task<PaymentLinkState> GetLinkAsync(string linkId, CancellationToken ct)
+    {
+        var parts = linkId.Split('_');
+        return Task.FromResult(parts is ["sim", var reference, var paise] && long.TryParse(paise, out var amount)
+            ? new PaymentLinkState("paid", amount, "INR", reference, "simpay_" + reference)
+            : new PaymentLinkState("expired", 0, "INR", null, null)); // a link made by an older build
+    }
 }
